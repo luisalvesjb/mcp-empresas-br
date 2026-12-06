@@ -19,7 +19,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T3 | Adaptador BrasilAPI: sucesso e mapeamento | CA-05, CA-06, CA-09 | T2 | feita |
 | T4 | Adaptador BrasilAPI: não encontrado e falhas | CA-07, CA-08 | T3 | feita |
 | T5 | Servidor MCP e tool `consultar_cnpj` | CA-01, CA-06, CA-07, CA-08, CA-10 | T2 | feita |
-| T6 | Ponto de entrada stdio | — | T4, T5 | pendente |
+| T6 | Ponto de entrada stdio | — | T4, T5 | feita |
 
 ## T1. Projeto e validação de CNPJ
 
