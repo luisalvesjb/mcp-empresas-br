@@ -1,0 +1,15 @@
+{
+  "name": "mcp-empresas-br",
+  "version": "0.1.0",
+  "description": "Servidor MCP para consultar dados públicos de empresas brasileiras",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}
