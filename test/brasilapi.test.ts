@@ -1,7 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { criarConsultaCnpjBrasilApi, type Fetch } from "../src/adapters/brasilapi.ts";
 import { validarCnpj, type Cnpj } from "../src/domain/cnpj.ts";
 import type { Empresa } from "../src/domain/empresa.ts";
+import { FonteIndisponivelError, type MotivoFalhaFonte } from "../src/domain/erros.ts";
 import fixture from "./fixtures/brasilapi-empresa.json";
 
 const CNPJ = cnpjValido("11.222.333/0001-81");
@@ -37,6 +38,25 @@ async function buscar(corpo: unknown): Promise<{ empresa: Empresa; urls: string[
     throw new Error("esperava uma Empresa, veio null");
   }
   return { empresa, urls };
+}
+
+/** fetch falso que responde sempre com `resposta`. */
+function responde(resposta: Response): Fetch {
+  return async () => resposta;
+}
+
+/** Consulta com `fetch` e devolve o FonteIndisponivelError lançado. Qualquer outro desfecho falha o teste. */
+async function falhaDe(fetch: Fetch, timeoutMs?: number): Promise<FonteIndisponivelError> {
+  let resultado: Empresa | null;
+  try {
+    resultado = await criarConsultaCnpjBrasilApi({ fetch, timeoutMs }).buscarPorCnpj(CNPJ);
+  } catch (erro) {
+    if (erro instanceof FonteIndisponivelError) {
+      return erro;
+    }
+    throw erro;
+  }
+  throw new Error(`esperava FonteIndisponivelError, a consulta resolveu com ${JSON.stringify(resultado)}`);
 }
 
 describe("BrasilAPI: resposta 200", () => {
@@ -140,5 +160,119 @@ describe("BrasilAPI: resposta 200", () => {
     expect(empresa.socios).toStrictEqual([
       { nome: "SOCIO FICTICIO DE TESTES", qualificacao: "Sócio" },
     ]);
+  });
+
+  test("sem timeoutMs, o fetch recebe um AbortSignal", async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const fetch: Fetch = async (_url, init) => {
+      inits.push(init);
+      return Response.json(corpoDaFixture());
+    };
+
+    await criarConsultaCnpjBrasilApi({ fetch }).buscarPorCnpj(CNPJ);
+
+    expect(inits).toHaveLength(1);
+    expect(inits[0]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe("BrasilAPI: não encontrado", () => {
+  test("CA-07: um 404 dá null", async () => {
+    const fetch = responde(
+      Response.json(
+        { name: "NotFoundError", message: "CNPJ 11222333000181 não encontrado.", type: "not_found" },
+        { status: 404 },
+      ),
+    );
+
+    expect(await criarConsultaCnpjBrasilApi({ fetch }).buscarPorCnpj(CNPJ)).toBeNull();
+  });
+});
+
+describe("BrasilAPI: falhas", () => {
+  function silenciarConsoleError() {
+    return spyOn(console, "error").mockImplementation(() => {});
+  }
+  let consoleError: ReturnType<typeof silenciarConsoleError>;
+
+  beforeEach(() => {
+    consoleError = silenciarConsoleError();
+  });
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  test("CA-08: fetch que rejeita com TypeError dá motivo rede", async () => {
+    const fetch: Fetch = async () => {
+      throw new TypeError("fetch failed");
+    };
+
+    expect((await falhaDe(fetch)).motivo).toBe("rede");
+  });
+
+  test("CA-08: fetch que só termina quando o signal aborta dá motivo tempo_esgotado", async () => {
+    const fetch: Fetch = (_url, init) =>
+      new Promise((_resolver, rejeitar) => {
+        const sinal = init?.signal;
+        if (!sinal) {
+          // Sem signal, o fake ficaria pendurado até o timeout do bun test.
+          rejeitar(new Error("o fetch não recebeu signal"));
+          return;
+        }
+        sinal.addEventListener("abort", () => rejeitar(sinal.reason), { once: true });
+      });
+
+    expect((await falhaDe(fetch, 20)).motivo).toBe("tempo_esgotado");
+  });
+
+  test.each([500, 503])("CA-08: HTTP %d dá motivo resposta_http", async (status) => {
+    const fetch = responde(new Response("Service Unavailable", { status }));
+
+    expect((await falhaDe(fetch)).motivo).toBe("resposta_http");
+  });
+
+  test.each<[number, MotivoFalhaFonte]>([
+    [429, "limite_requisicoes"],
+    [400, "resposta_http"],
+  ])("HTTP %d dá motivo %s", async (status, motivo) => {
+    const fetch = responde(Response.json({ message: "erro" }, { status }));
+
+    expect((await falhaDe(fetch)).motivo).toBe(motivo);
+  });
+
+  test("200 com corpo que não é JSON dá resposta_invalida", async () => {
+    const fetch = responde(new Response("<html>Bad Gateway</html>", { status: 200 }));
+
+    expect((await falhaDe(fetch)).motivo).toBe("resposta_invalida");
+  });
+
+  test('200 com capital_social "abc" dá resposta_invalida', async () => {
+    const corpo = corpoDaFixture();
+    corpo.capital_social = "abc";
+
+    expect((await falhaDe(responde(Response.json(corpo)))).motivo).toBe("resposta_invalida");
+  });
+
+  // O segredo abre o corpo para que um JSON.parse quebrado o cite na mensagem de erro.
+  const SEGREDO = "SEGREDO_DO_CORPO";
+
+  test.each<[string, () => Response, MotivoFalhaFonte, RegExp]>([
+    ["HTTP 500", () => new Response(`${SEGREDO} detalhes internos`, { status: 500 }), "resposta_http", /\b500\b/],
+    ["200 que não é JSON", () => new Response(`${SEGREDO} não é JSON`), "resposta_invalida", /\b200\b/],
+    [
+      "200 fora do schema",
+      () => Response.json({ ...corpoDaFixture(), capital_social: SEGREDO }),
+      "resposta_invalida",
+      /\b200\b/,
+    ],
+  ])("numa falha (%s), o console.error recebe uma linha com CNPJ, motivo e status, sem o corpo", async (_, resposta, motivo, status) => {
+    await falhaDe(responde(resposta()));
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    const logado = consoleError.mock.calls.flat().map((argumento) => Bun.inspect(argumento)).join(" ");
+    expect(logado).toContain("11222333000181");
+    expect(logado).toContain(motivo);
+    expect(logado).toMatch(status);
+    expect(logado).not.toContain(SEGREDO);
   });
 });
