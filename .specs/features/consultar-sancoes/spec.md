@@ -1,0 +1,1 @@
+Para não esquecer esse ponto, quando for fazer o design do consultar-sancoes, inclua uma tarefa para generalizar o erros.ts, de modo que a mensagem receba a ação (por exemplo "consultar as sanções") como parâmetro. Até lá, não mexa.

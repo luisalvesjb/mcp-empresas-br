@@ -15,7 +15,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | Tarefa | O quê | CAs | Depende de | Status |
 |---|---|---|---|---|
 | T1 | Projeto e validação de CNPJ | CA-01, CA-02, CA-03, CA-04 | — | feita |
-| T2 | Tipos, porta, erros e caso de uso | CA-03, CA-07, CA-08 | T1 | pendente |
+| T2 | Tipos, porta, erros e caso de uso | CA-03, CA-07, CA-08 | T1 | feita |
 | T3 | Adaptador BrasilAPI: sucesso e mapeamento | CA-05, CA-06, CA-09 | T2 | pendente |
 | T4 | Adaptador BrasilAPI: não encontrado e falhas | CA-07, CA-08 | T3 | pendente |
 | T5 | Servidor MCP e tool `consultar_cnpj` | CA-01, CA-06, CA-07, CA-08, CA-10 | T2 | pendente |
