@@ -3,9 +3,7 @@ import { formatarCnpj, type Cnpj } from "../domain/cnpj.ts";
 import type { Empresa, Socio } from "../domain/empresa.ts";
 import { FonteIndisponivelError, LIMITE_CONSULTA_MS, type MotivoFalhaFonte } from "../domain/erros.ts";
 import type { ConsultaCnpjPort } from "../domain/ports.ts";
-
-/** Tipo próprio em vez de `typeof fetch`: o do Bun tem extras (`preconnect`) que um fake não teria. */
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+import { descreverErro, semAusentes, texto, type Fetch } from "./comum.ts";
 
 /** Rótulo dos logs. */
 const FONTE = "BrasilAPI";
@@ -100,10 +98,6 @@ export function criarConsultaCnpjBrasilApi(opcoes: { fetch: Fetch; timeoutMs?: n
   };
 }
 
-function descreverErro(erro: unknown): string {
-  return erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro);
-}
-
 function paraEmpresa(cnpj: Cnpj, dados: RespostaBrasilApi): Empresa {
   const cnae = semAusentes({
     codigo: dados.cnae_fiscal == null ? undefined : String(dados.cnae_fiscal).padStart(7, "0"),
@@ -128,15 +122,4 @@ function paraEmpresa(cnpj: Cnpj, dados: RespostaBrasilApi): Empresa {
       return nome === undefined ? [] : [semAusentes({ nome, qualificacao: texto(socio.qualificacao_socio) })];
     }),
   });
-}
-
-/** null, ausente ou só espaços viram ausente; o resto entra com trim (CNPJ-05). */
-function texto(valor: string | null | undefined): string | undefined {
-  const limpo = valor?.trim();
-  return limpo ? limpo : undefined;
-}
-
-/** Remove as chaves com valor `undefined`, para o campo ficar ausente e não `undefined`. */
-function semAusentes<T extends object>(objeto: T): T {
-  return Object.fromEntries(Object.entries(objeto).filter(([, valor]) => valor !== undefined)) as T;
 }

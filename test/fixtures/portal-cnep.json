@@ -1,0 +1,104 @@
+[
+  {
+    "id": 900101,
+    "dataReferencia": "04/12/2026",
+    "dataInicioSancao": "14/10/2026",
+    "dataFimSancao": "Sem informação",
+    "dataPublicacaoSancao": "16/10/2026",
+    "dataTransitadoJulgado": "Sem informação",
+    "dataOrigemInformacao": "17/10/2026",
+    "tipoSancao": {
+      "descricaoResumida": "Multa",
+      "descricaoPortal": "Multa - Lei Anticorrupção"
+    },
+    "fonteSancao": {
+      "nomeExibicao": "MINISTÉRIO DE EXEMPLO",
+      "telefoneContato": "(61) 0000-0000",
+      "enderecoContato": "ESPLANADA DE EXEMPLO, BLOCO Z, BRASÍLIA - DF"
+    },
+    "fundamentacao": [
+      {
+        "codigo": "LEI 12846 - ART. 6º, I - MULTA",
+        "descricao": "LEI 12846 - ART. 6º, I - MULTA"
+      }
+    ],
+    "orgaoSancionador": {
+      "nome": "MINISTÉRIO DE EXEMPLO",
+      "siglaUf": "",
+      "poder": "Executivo",
+      "esfera": "FEDERAL"
+    },
+    "sancionado": {
+      "nome": "EMPRESA FICTICIA DE TESTES LTDA",
+      "codigoFormatado": "11.222.333/0001-81"
+    },
+    "pessoa": {
+      "id": 800001,
+      "cpfFormatado": "",
+      "cnpjFormatado": "11.222.333/0001-81",
+      "numeroInscricaoSocial": "",
+      "nome": "EMPRESA FICTICIA DE TESTES LTDA",
+      "razaoSocialReceita": "EMPRESA FICTICIA DE TESTES LTDA",
+      "nomeFantasiaReceita": "FICTICIA TESTES",
+      "tipo": "Pessoa Jurídica"
+    },
+    "textoPublicacao": "Extrato da decisão publicado no Diário Oficial da União.",
+    "linkPublicacao": "https://exemplo.invalid/dou/2026-10-16",
+    "detalhamentoPublicacao": "Diário Oficial da União, 16/10/2026, seção 1, p. 40",
+    "numeroProcesso": "00190.000000/2026-00",
+    "abrangenciaDefinidaDecisaoJudicial": "Sem informação",
+    "informacoesAdicionaisDoOrgaoSancionador": "",
+    "valorMulta": "3.586.948,03"
+  },
+  {
+    "id": 900102,
+    "dataReferencia": "04/12/2026",
+    "dataInicioSancao": "20/08/2026",
+    "dataFimSancao": "20/02/2027",
+    "dataPublicacaoSancao": "22/08/2026",
+    "dataTransitadoJulgado": "Sem informação",
+    "dataOrigemInformacao": "23/08/2026",
+    "tipoSancao": {
+      "descricaoResumida": "Publicação extraordinária da decisão condenatória",
+      "descricaoPortal": "Publicação extraordinária da decisão condenatória - Lei Anticorrupção"
+    },
+    "fonteSancao": {
+      "nomeExibicao": "AGÊNCIA ESTADUAL DE EXEMPLO",
+      "telefoneContato": "(31) 0000-0000",
+      "enderecoContato": "AVENIDA DE EXEMPLO, 200, BELO HORIZONTE - MG"
+    },
+    "fundamentacao": [
+      {
+        "codigo": "LEI 12846 - ART. 6º, II - PUBLICAÇÃO EXTRAORDINÁRIA",
+        "descricao": "LEI 12846 - ART. 6º, II - PUBLICAÇÃO EXTRAORDINÁRIA"
+      }
+    ],
+    "orgaoSancionador": {
+      "nome": "AGÊNCIA ESTADUAL DE EXEMPLO",
+      "siglaUf": "MG",
+      "poder": "Executivo",
+      "esfera": null
+    },
+    "sancionado": {
+      "nome": "EMPRESA FICTICIA DE TESTES LTDA",
+      "codigoFormatado": "11.222.333/0001-81"
+    },
+    "pessoa": {
+      "id": 800001,
+      "cpfFormatado": "",
+      "cnpjFormatado": "11.222.333/0001-81",
+      "numeroInscricaoSocial": "",
+      "nome": "EMPRESA FICTICIA DE TESTES LTDA",
+      "razaoSocialReceita": "EMPRESA FICTICIA DE TESTES LTDA",
+      "nomeFantasiaReceita": "FICTICIA TESTES",
+      "tipo": "Pessoa Jurídica"
+    },
+    "textoPublicacao": "Extrato da decisão publicado no diário oficial do estado.",
+    "linkPublicacao": "https://exemplo.invalid/doe/2026-08-22",
+    "detalhamentoPublicacao": "Diário Oficial do Estado, 22/08/2026, p. 7",
+    "numeroProcesso": "1500.01.0000000/2026-00",
+    "abrangenciaDefinidaDecisaoJudicial": "Sem informação",
+    "informacoesAdicionaisDoOrgaoSancionador": "",
+    "valorMulta": "0,00"
+  }
+]

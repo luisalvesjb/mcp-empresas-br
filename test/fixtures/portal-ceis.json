@@ -1,0 +1,56 @@
+[
+  {
+    "id": 900001,
+    "dataReferencia": "04/12/2026",
+    "dataInicioSancao": "06/06/2026",
+    "dataFimSancao": "06/12/2027",
+    "dataPublicacaoSancao": "08/06/2026",
+    "dataTransitadoJulgado": "Sem informação",
+    "dataOrigemInformacao": "09/06/2026",
+    "tipoSancao": {
+      "descricaoResumida": "Suspensão",
+      "descricaoPortal": "Suspensão - Lei de Licitações"
+    },
+    "fonteSancao": {
+      "nomeExibicao": "PREFEITURA MUNICIPAL DE EXEMPLO",
+      "telefoneContato": "(11) 0000-0000",
+      "enderecoContato": "RUA DE EXEMPLO, 100, CENTRO, EXEMPLO - SP"
+    },
+    "fundamentacao": [
+      {
+        "codigo": "LEI 8666 - ART. 87, III - SUSPENSÃO TEMPORÁRIA",
+        "descricao": "LEI 8666 - ART. 87, III - SUSPENSÃO TEMPORÁRIA"
+      },
+      {
+        "codigo": "LEI 8666 - ART. 88, II - ATO ILÍCITO PARA FRUSTRAR A LICITAÇÃO",
+        "descricao": "LEI 8666 - ART. 88, II - ATO ILÍCITO PARA FRUSTRAR A LICITAÇÃO"
+      }
+    ],
+    "orgaoSancionador": {
+      "nome": "PREFEITURA MUNICIPAL DE EXEMPLO ",
+      "siglaUf": "SP",
+      "poder": "Executivo",
+      "esfera": "MUNICIPAL"
+    },
+    "sancionado": {
+      "nome": "EMPRESA FICTICIA DE TESTES LTDA",
+      "codigoFormatado": "11.222.333/0001-81"
+    },
+    "pessoa": {
+      "id": 800001,
+      "cpfFormatado": "",
+      "cnpjFormatado": "11.222.333/0001-81",
+      "numeroInscricaoSocial": "",
+      "nome": "EMPRESA FICTICIA DE TESTES LTDA",
+      "razaoSocialReceita": "EMPRESA FICTICIA DE TESTES LTDA",
+      "nomeFantasiaReceita": "FICTICIA TESTES",
+      "tipo": "Pessoa Jurídica"
+    },
+    "textoPublicacao": "Extrato de penalidade publicado no diário oficial do município.",
+    "linkPublicacao": "https://exemplo.invalid/diario-oficial/2026-06-08",
+    "detalhamentoPublicacao": "Diário Oficial do Município de Exemplo, 08/06/2026, p. 12",
+    "numeroProcesso": "123/2026",
+    "abrangenciaDefinidaDecisaoJudicial": "Sem informação",
+    "informacoesAdicionaisDoOrgaoSancionador": ""
+  }
+]

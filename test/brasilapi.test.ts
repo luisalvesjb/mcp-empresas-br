@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { criarConsultaCnpjBrasilApi, type Fetch } from "../src/adapters/brasilapi.ts";
+import { criarConsultaCnpjBrasilApi } from "../src/adapters/brasilapi.ts";
+import type { Fetch } from "../src/adapters/comum.ts";
 import { validarCnpj, type Cnpj } from "../src/domain/cnpj.ts";
 import type { Empresa } from "../src/domain/empresa.ts";
 import { FonteIndisponivelError, type MotivoFalhaFonte } from "../src/domain/erros.ts";
