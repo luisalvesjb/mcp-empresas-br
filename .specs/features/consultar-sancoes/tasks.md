@@ -19,7 +19,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T3 | Adaptador Portal: sucesso, mapeamento e paginação | CA-02, CA-03, CA-06 | T2 | feita |
 | T4 | Adaptador Portal: chave e falhas | CA-09, CA-10, CA-12 | T3 | feita |
 | T5 | Servidor MCP e tool `consultar_sancoes` | CA-01, CA-02, CA-04 a CA-09, CA-11, CA-12, CA-13 | T4 | feita |
-| T6 | Ponto de entrada e configuração | CA-11 | T5 | pendente |
+| T6 | Ponto de entrada e configuração | CA-11 | T5 | feita |
 
 ## T1. Generalizar o `erros.ts`
 
