@@ -189,7 +189,7 @@ O endereço de cadastro é o que a própria API indica na resposta 401, trocado 
 Paginação:
 - Começa na página 1 e para na primeira página vazia. Exemplos: 0 sanções dão 1 pedido, 5 sanções dão 2 pedidos e 68 sanções dão 6 pedidos. Parar quando a página vier com menos de 15 itens economizaria um pedido, mas dependeria do tamanho da página. Se o portal diminuísse esse tamanho, a resposta perderia sanções sem avisar.
 - As páginas de um cadastro são pedidas uma de cada vez, porque o total não é conhecido. Os dois cadastros correm em paralelo, pelo caso de uso.
-- Proteção contra laço infinito: passar de 50 páginas (750 sanções num cadastro) dá `resposta_invalida`. É bem mais que o maior caso visto.
+- Proteção contra laço infinito: o adaptador faz no máximo 50 pedidos por cadastro. Se a página 50 ainda vier com itens, a consulta dá `resposta_invalida`. Isso só acontece com mais de 735 sanções num cadastro, bem acima do maior caso visto.
 - Cada pedido tem o seu próprio `AbortSignal.timeout(timeoutMs)`, que também cobre a leitura do corpo. O SANC-13 fala em mais de 10 s "para responder a um pedido", então o limite vale por pedido, e não para a consulta inteira.
 - Não há nova tentativa automática.
 
@@ -203,7 +203,7 @@ Paginação:
 | `fetch` rejeita por outro motivo | `rede` |
 | 200 com JSON quebrado, fora do schema, ou com data ou multa em formato desconhecido | `resposta_invalida` |
 | 200 com sanção de outro CNPJ | `resposta_invalida` |
-| Mais de 50 páginas | `resposta_invalida` |
+| Página 50 ainda com itens | `resposta_invalida` |
 
 Sanção de outro CNPJ: hoje o filtro é exato. Se a API passar a ignorar o filtro, ou a trazer também a matriz e as filiais (o que a spec deixa fora do escopo), o adaptador falha. Isso evita atribuir à empresa sanções de outro CNPJ. A conferência compara `sancionado.codigoFormatado`, sem máscara e em maiúsculas, com o CNPJ consultado. Se o campo faltar, a sanção é aceita.
 
@@ -344,7 +344,7 @@ Testes que não vêm dos CAs, mas do próprio design:
 - A multa `3.586.948,03` vira `3586948.03`.
 - Uma data ou uma multa em formato desconhecido dá `resposta_invalida`.
 - Uma sanção de outro CNPJ dá `resposta_invalida`.
-- 51 páginas cheias dão `resposta_invalida`.
+- Uma fonte que nunca devolve página vazia dá `resposta_invalida` depois de exatamente 50 pedidos.
 - 429 dá `limite_requisicoes`, e 400 e 403 dão `resposta_http`.
 - `esfera: null` e `siglaUf: ""` fazem os campos sumirem, e o nome do órgão entra com `trim`.
 - Uma fundamentação vazia faz o campo sumir.
@@ -363,7 +363,7 @@ Detalhes no `tasks.md`.
 | T2 | Domínio: `sancao.ts`, `ChaveApiError`, porta e caso de uso | CA-01, CA-04, CA-05, CA-08, CA-12 (sem resultado parcial) |
 | T3 | Adaptador: `comum.ts`, sucesso, mapeamento e paginação | CA-02, CA-03, CA-06 |
 | T4 | Adaptador: chave e falhas | CA-09, CA-10, CA-12 |
-| T5 | Servidor e tool `consultar_sancoes` | CA-02, CA-04, CA-05, CA-07, CA-08, CA-09, CA-11, CA-12, CA-13 |
+| T5 | Servidor e tool `consultar_sancoes` | CA-01, CA-02, CA-04 a CA-09, CA-11, CA-12, CA-13 |
 | T6 | `index.ts` e configuração | CA-11 (pelo stdio, de fora da pasta e sem chave) |
 
 Prova do T6: a suíte passa, e o servidor real, iniciado de outra pasta, sem `.env` e sem a variável, lista as duas tools como somente leitura. O comando abaixo deve imprimir `2`.
