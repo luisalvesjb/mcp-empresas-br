@@ -18,7 +18,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T2 | Sanção, erro de chave, porta e caso de uso | CA-01, CA-04, CA-05, CA-08, CA-12 | T1 | feita |
 | T3 | Adaptador Portal: sucesso, mapeamento e paginação | CA-02, CA-03, CA-06 | T2 | feita |
 | T4 | Adaptador Portal: chave e falhas | CA-09, CA-10, CA-12 | T3 | feita |
-| T5 | Servidor MCP e tool `consultar_sancoes` | CA-01, CA-02, CA-04 a CA-09, CA-11, CA-12, CA-13 | T4 | pendente |
+| T5 | Servidor MCP e tool `consultar_sancoes` | CA-01, CA-02, CA-04 a CA-09, CA-11, CA-12, CA-13 | T4 | feita |
 | T6 | Ponto de entrada e configuração | CA-11 | T5 | pendente |
 
 ## T1. Generalizar o `erros.ts`
@@ -144,7 +144,7 @@ bun test test/portal-transparencia.test.ts && bun test && bunx tsc --noEmit
 
 **Cobre:** CA-01, CA-02, CA-04, CA-05, CA-06, CA-07, CA-08 e CA-09 (pela tool), CA-11 (pelo servidor), CA-12 (a resposta de erro), CA-13.
 
-**Arquivos:** `src/server.ts`, `test/server.test.ts`.
+**Arquivos:** `src/server.ts`, `test/server.test.ts` e `src/index.ts`. O `index.ts` entrou porque, com a `consultaSancoes` obrigatória, o `tsc` não passaria sem ele. Ele já lê a variável e a passa ao adaptador (o primeiro item da T6). O aviso de chave ausente ficou para a T6.
 
 **Mudança:** a assinatura passa a ser `criarServidor({ consultaCnpj, consultaSancoes, agora? })`. O helper `conectar` dos testes atuais passa a montar o servidor também com uma porta de sanções falsa. Os testes atuais do `consultar_cnpj` continuam iguais.
 

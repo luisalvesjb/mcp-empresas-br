@@ -2,11 +2,17 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import type { Fetch } from "../src/adapters/comum.ts";
+import { criarConsultaSancoesPortal } from "../src/adapters/portal-transparencia.ts";
 import type { Cnpj } from "../src/domain/cnpj.ts";
 import type { Empresa } from "../src/domain/empresa.ts";
 import { FonteIndisponivelError } from "../src/domain/erros.ts";
-import type { ConsultaCnpjPort } from "../src/domain/ports.ts";
+import type { ConsultaCnpjPort, ConsultaSancoesPort } from "../src/domain/ports.ts";
+import type { Cadastro, Sancao } from "../src/domain/sancao.ts";
 import { criarServidor } from "../src/server.ts";
+
+/** 06/12/2026 ao meio-dia em Brasília: o `agora` de todos os servidores dos testes. */
+const AGORA = new Date("2026-12-06T12:00:00-03:00");
 
 const empresa: Empresa = {
   cnpj: "11.222.333/0001-81",
@@ -27,11 +33,34 @@ afterEach(async () => {
   await Promise.all(abertos.splice(0).map((aberto) => aberto.close()));
 });
 
+/** O que a porta de sanções falsa faz para cada cadastro: devolve a lista ou lança o erro. */
+type Respostas = Record<Cadastro, Sancao[] | Error>;
+
+/** Porta de sanções falsa: guarda cada par (CNPJ, cadastro) recebido e responde conforme o cadastro. */
+function portaDeSancoes(respostas: Respostas) {
+  const chamadas: Array<[string, Cadastro]> = [];
+  const porta: ConsultaSancoesPort = {
+    async buscarSancoes(cnpj, cadastro) {
+      chamadas.push([cnpj, cadastro]);
+      const resposta = respostas[cadastro];
+      if (resposta instanceof Error) {
+        throw resposta;
+      }
+      return resposta;
+    },
+  };
+  return { porta, chamadas };
+}
+
 /**
- * Liga um Client ao servidor real por um par de transportes em memória.
- * A porta falsa guarda cada CNPJ que recebe e responde com `responder`.
+ * Liga um Client ao servidor real por um par de transportes em memória, com `agora` fixo em AGORA.
+ * A porta de CNPJ falsa guarda cada CNPJ que recebe e responde com `responder`. A porta de sanções
+ * é a recebida ou, se faltar, uma falsa sem nenhuma sanção.
  */
-async function conectar(responder: () => Promise<Empresa | null>) {
+async function conectar(
+  responder: () => Promise<Empresa | null>,
+  consultaSancoes: ConsultaSancoesPort = portaDeSancoes({ CEIS: [], CNEP: [] }).porta,
+) {
   const chamadas: Cnpj[] = [];
   const consultaCnpj: ConsultaCnpjPort = {
     async buscarPorCnpj(cnpj) {
@@ -40,7 +69,7 @@ async function conectar(responder: () => Promise<Empresa | null>) {
     },
   };
 
-  const servidor = criarServidor({ consultaCnpj });
+  const servidor = criarServidor({ consultaCnpj, consultaSancoes, agora: () => AGORA });
   const cliente = new Client({ name: "teste", version: "0" });
   const [ladoCliente, ladoServidor] = InMemoryTransport.createLinkedPair();
   await Promise.all([servidor.connect(ladoServidor), cliente.connect(ladoCliente)]);
@@ -49,12 +78,21 @@ async function conectar(responder: () => Promise<Empresa | null>) {
   return { cliente, chamadas };
 }
 
-/** Chama `consultar_cnpj` e devolve o texto do único conteúdo e o `isError`. */
-async function chamar(cliente: Client, cnpj: string): Promise<{ texto: string; isError?: boolean }> {
+/** Monta o servidor com uma porta de sanções falsa e devolve o cliente e as chamadas que ela recebeu. */
+async function conectarSancoes(respostas: Respostas) {
+  const { porta, chamadas } = portaDeSancoes(respostas);
+  const { cliente } = await conectar(async () => empresa, porta);
+  return { cliente, chamadas };
+}
+
+/** Chama a tool e devolve o texto do único conteúdo e o `isError`. */
+async function chamarTool(
+  cliente: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ texto: string; isError?: boolean }> {
   // O retorno do callTool também admite o formato antigo (`toolResult`): o schema estreita o tipo.
-  const resultado = CallToolResultSchema.parse(
-    await cliente.callTool({ name: "consultar_cnpj", arguments: { cnpj } }),
-  );
+  const resultado = CallToolResultSchema.parse(await cliente.callTool({ name, arguments: args }));
 
   expect(resultado.content).toHaveLength(1);
   const [conteudo] = resultado.content;
@@ -62,6 +100,16 @@ async function chamar(cliente: Client, cnpj: string): Promise<{ texto: string; i
     throw new Error(`esperava um conteúdo do tipo text, veio ${JSON.stringify(conteudo)}`);
   }
   return { texto: conteudo.text, isError: resultado.isError };
+}
+
+/** Chama `consultar_cnpj`. */
+function chamar(cliente: Client, cnpj: string) {
+  return chamarTool(cliente, "consultar_cnpj", { cnpj });
+}
+
+/** Chama `consultar_sancoes`. */
+function chamarSancoes(cliente: Client, args: { cnpj: string; incluirEncerradas?: boolean }) {
+  return chamarTool(cliente, "consultar_sancoes", args);
 }
 
 describe("servidor MCP: listagem", () => {
@@ -171,5 +219,287 @@ describe("servidor MCP: consultar_cnpj", () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+});
+
+// Cenário do CA-04, o mesmo do T2: fim ontem, fim hoje e sem data de fim.
+const encerradaOntem: Sancao = {
+  cadastro: "CEIS",
+  tipo: "Suspensão",
+  dataInicio: "2026-06-05",
+  dataFim: "2026-12-05",
+};
+const terminaHoje: Sancao = {
+  cadastro: "CEIS",
+  tipo: "Impedimento/proibição de contratar com prazo determinado",
+  dataInicio: "2026-06-06",
+  dataFim: "2026-12-06",
+};
+const semFim: Sancao = {
+  cadastro: "CNEP",
+  tipo: "Multa",
+  valorMulta: 1000,
+  dataInicio: "2025-01-10",
+};
+
+// Uma sanção de cada cadastro, com todos os campos do SANC-07 que o cadastro informa (CA-02).
+const sancaoCeis: Sancao = {
+  cadastro: "CEIS",
+  tipo: "Suspensão",
+  fundamentacaoLegal: ["LEI 14133 - ART. 156, III", "LEI 14133 - ART. 155, IV"],
+  orgaoSancionador: { nome: "PREFEITURA MUNICIPAL DE EXEMPLO", uf: "SP", esfera: "MUNICIPAL" },
+  dataInicio: "2026-06-06",
+  dataFim: "2027-12-06",
+  numeroProcesso: "123/2026",
+};
+const sancaoCnep: Sancao = {
+  cadastro: "CNEP",
+  tipo: "Multa",
+  fundamentacaoLegal: ["LEI 12846 - ART. 6º, I - MULTA"],
+  valorMulta: 3586948.03,
+  orgaoSancionador: { nome: "CONTROLADORIA-GERAL DA UNIÃO", esfera: "FEDERAL" },
+  dataInicio: "2026-10-14",
+  numeroProcesso: "00190.000000/2026-00",
+};
+
+describe("servidor MCP: consultar_sancoes", () => {
+  test("CA-13: aparece marcada como somente leitura, com cnpj obrigatório e incluirEncerradas booleano e opcional", async () => {
+    const { cliente } = await conectar(async () => empresa);
+
+    const { tools } = await cliente.listTools();
+    const tool = tools.find((t) => t.name === "consultar_sancoes");
+
+    expect(tool?.annotations).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+    expect(tool?.inputSchema.required).toEqual(["cnpj"]);
+    expect(tool?.inputSchema.properties?.cnpj).toMatchObject({ type: "string" });
+    expect(tool?.inputSchema.properties?.incluirEncerradas).toMatchObject({ type: "boolean" });
+  });
+
+  test.each([
+    ["11.222.333/0001-82", "CNPJ inválido: os dígitos verificadores não conferem."],
+    // 13 caracteres: um limite de tamanho no schema da tool daria uma mensagem do zod, em inglês.
+    ["1122233300018", "CNPJ inválido: deve ter 14 caracteres sem a máscara (recebidos: 13)."],
+  ])("CA-01: CNPJ inválido (%s) dá isError com a mensagem da validação, sem consultar a porta", async (entrada, mensagem) => {
+    const { cliente, chamadas } = await conectarSancoes({ CEIS: [terminaHoje], CNEP: [semFim] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: entrada });
+
+    expect(isError).toBe(true);
+    expect(texto).toBe(mensagem);
+    expect(chamadas).toHaveLength(0);
+  });
+
+  test("CA-02: uma sanção no CEIS e outra no CNEP aparecem as duas, cada uma com o seu cadastro, com o CNPJ formatado", async () => {
+    const { cliente, chamadas } = await conectarSancoes({ CEIS: [sancaoCeis], CNEP: [sancaoCnep] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11222333000181" });
+
+    expect(isError).toBeUndefined();
+    const relatorio = JSON.parse(texto);
+    expect(relatorio.cnpj).toBe("11.222.333/0001-81");
+    // A do CNEP vem antes porque começou depois.
+    expect(relatorio.vigentes).toStrictEqual([sancaoCnep, sancaoCeis]);
+    expect(chamadas).toEqual([
+      ["11222333000181", "CEIS"],
+      ["11222333000181", "CNEP"],
+    ]);
+  });
+
+  test("CA-04: sem incluirEncerradas, traz as duas vigentes, a data da consulta e 1 encerrada omitida", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [encerradaOntem, terminaHoje], CNEP: [semFim] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    expect(isError).toBeUndefined();
+    const relatorio = JSON.parse(texto);
+    expect(relatorio.dataConsulta).toBe("2026-12-06");
+    expect(relatorio.vigentes).toStrictEqual([terminaHoje, semFim]);
+    expect(relatorio.encerradasOmitidas).toBe(1);
+    expect(relatorio).not.toHaveProperty("encerradas");
+  });
+
+  test("CA-05: com incluirEncerradas, traz as duas vigentes e a encerrada separada, sem encerradasOmitidas", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [encerradaOntem, terminaHoje], CNEP: [semFim] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81", incluirEncerradas: true });
+
+    expect(isError).toBeUndefined();
+    const relatorio = JSON.parse(texto);
+    expect(relatorio.vigentes).toStrictEqual([terminaHoje, semFim]);
+    expect(relatorio.encerradas).toStrictEqual([encerradaOntem]);
+    expect(relatorio).not.toHaveProperty("encerradasOmitidas");
+  });
+
+  test("CA-06: sanção sem valorMulta e sem dataFim dá um texto sem essas chaves", async () => {
+    const semMultaNemFim: Sancao = {
+      cadastro: "CEIS",
+      tipo: "Suspensão",
+      dataInicio: "2026-06-06",
+      numeroProcesso: "123/2026",
+    };
+    const { cliente } = await conectarSancoes({ CEIS: [semMultaNemFim], CNEP: [] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    expect(isError).toBeUndefined();
+    expect(JSON.parse(texto).vigentes).toStrictEqual([semMultaNemFim]);
+    expect(texto).not.toContain("valorMulta");
+    expect(texto).not.toContain("dataFim");
+  });
+
+  test("CA-07: sem sanções nos dois cadastros dá o texto exato, sem isError", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [], CNEP: [] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11222333000181" });
+
+    expect(texto).toBe("Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81");
+    expect(isError).toBeUndefined();
+  });
+
+  test("CA-08: duas encerradas e sem incluirEncerradas dá o texto de nada vigente com 2 omitidas, sem isError", async () => {
+    const outraEncerrada: Sancao = { cadastro: "CNEP", tipo: "Multa", dataFim: "2025-12-31" };
+    const { cliente } = await conectarSancoes({ CEIS: [encerradaOntem], CNEP: [outraEncerrada] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    expect(texto).toBe(
+      "Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. " +
+        "2 sanções encerradas foram omitidas; use incluirEncerradas: true para vê-las.",
+    );
+    expect(isError).toBeUndefined();
+  });
+
+  test("CA-12: o CEIS responde e o CNEP falha: isError com a mensagem do erro, sem stack trace e sem a sanção do CEIS", async () => {
+    const doCeis: Sancao = { cadastro: "CEIS", tipo: "Suspensão", numeroProcesso: "PROCESSO-DO-CEIS" };
+    const erro = new FonteIndisponivelError({
+      acao: "consultar as sanções",
+      fonte: "o Portal da Transparência",
+      motivo: "resposta_http",
+      detalhe: "HTTP 503",
+    });
+    // Garante que o teste não passa à toa: o erro tem stack.
+    expect(erro.stack).toMatch(/^\s+at /m);
+    const { cliente } = await conectarSancoes({ CEIS: [doCeis], CNEP: erro });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    expect(isError).toBe(true);
+    expect(texto).toBe(erro.message);
+    expect(texto).not.toMatch(/^\s+at /m);
+    expect(texto).not.toContain("PROCESSO-DO-CEIS");
+  });
+
+  test("uma encerrada e nenhuma vigente: o texto diz que 1 sanção encerrada foi omitida", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [encerradaOntem], CNEP: [] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    expect(texto).toBe(
+      "Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. " +
+        "1 sanção encerrada foi omitida; use incluirEncerradas: true para vê-las.",
+    );
+    expect(isError).toBeUndefined();
+  });
+
+  test("com incluirEncerradas e nada nos dois cadastros, o texto diz que nenhuma sanção, vigente ou encerrada, foi encontrada", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [], CNEP: [] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81", incluirEncerradas: true });
+
+    expect(texto).toBe(
+      "Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81",
+    );
+    expect(isError).toBeUndefined();
+  });
+
+  test("com incluirEncerradas e só encerradas, a resposta é o JSON com vigentes vazia e as encerradas", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [encerradaOntem], CNEP: [] });
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81", incluirEncerradas: true });
+
+    expect(isError).toBeUndefined();
+    expect(JSON.parse(texto)).toStrictEqual({
+      cnpj: "11.222.333/0001-81",
+      dataConsulta: "2026-12-06",
+      vigentes: [],
+      encerradas: [encerradaOntem],
+    });
+  });
+
+  test("com algo a mostrar, o texto é o JSON do relatório, indentado com 2 espaços", async () => {
+    const { cliente } = await conectarSancoes({ CEIS: [encerradaOntem, terminaHoje], CNEP: [semFim] });
+
+    const { texto } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    const relatorio = {
+      cnpj: "11.222.333/0001-81",
+      dataConsulta: "2026-12-06",
+      vigentes: [terminaHoje, semFim],
+      encerradasOmitidas: 1,
+    };
+    expect(texto).toBe(JSON.stringify(relatorio, null, 2));
+  });
+
+  test("exceção inesperada na porta dá isError com a mensagem genérica, e o erro só vai para o console.error", async () => {
+    const consoleError = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { cliente } = await conectarSancoes({ CEIS: [terminaHoje], CNEP: new Error("DETALHE_INTERNO") });
+
+      const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+      expect(isError).toBe(true);
+      expect(texto).toBe("Erro inesperado ao consultar as sanções. Tente de novo.");
+      const logado = consoleError.mock.calls.flat().map((argumento) => Bun.inspect(argumento)).join(" ");
+      expect(logado).toContain("DETALHE_INTERNO");
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+});
+
+describe("servidor MCP: sem a chave do Portal da Transparência (CA-09, CA-11)", () => {
+  /** Servidor com o adaptador real, sem chave, e um `fetch` que só guarda as URLs pedidas. */
+  async function conectarSemChave() {
+    const pedidos: string[] = [];
+    const fetchContado: Fetch = async (url) => {
+      pedidos.push(url);
+      return Response.json([]);
+    };
+    const consultaSancoes = criarConsultaSancoesPortal({ fetch: fetchContado, chave: undefined });
+    const { cliente } = await conectar(async () => empresa, consultaSancoes);
+    return { cliente, pedidos };
+  }
+
+  test("CA-11: o servidor lista as duas tools", async () => {
+    const { cliente } = await conectarSemChave();
+
+    const { tools } = await cliente.listTools();
+
+    expect(tools.map((tool) => tool.name).sort()).toEqual(["consultar_cnpj", "consultar_sancoes"]);
+  });
+
+  test("CA-11: consultar_cnpj responde a empresa como antes", async () => {
+    const { cliente } = await conectarSemChave();
+
+    const { texto, isError } = await chamar(cliente, "11.222.333/0001-81");
+
+    expect(isError).toBeUndefined();
+    expect(JSON.parse(texto)).toStrictEqual(empresa);
+  });
+
+  test("CA-09: consultar_sancoes dá isError com uma mensagem que cita a variável e onde obter a chave, sem chamar o fetch", async () => {
+    const { cliente, pedidos } = await conectarSemChave();
+
+    const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81" });
+
+    expect(isError).toBe(true);
+    expect(texto).toContain("PORTAL_TRANSPARENCIA_API_KEY");
+    expect(texto).toContain("https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email");
+    expect(pedidos).toHaveLength(0);
   });
 });
