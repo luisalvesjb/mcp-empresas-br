@@ -46,7 +46,11 @@ describe("consultarCnpj", () => {
   });
 
   test("CA-08: porta lança FonteIndisponivelError e o resultado é falha_fonte com a mesma mensagem", async () => {
-    const erro = new FonteIndisponivelError({ fonte: "BrasilAPI", motivo: "tempo_esgotado" });
+    const erro = new FonteIndisponivelError({
+      acao: "consultar o CNPJ",
+      fonte: "a BrasilAPI",
+      motivo: "tempo_esgotado",
+    });
     const { porta } = portaFalsa(async () => {
       throw erro;
     });
@@ -102,11 +106,49 @@ describe("FonteIndisponivelError", () => {
     ],
   ] as const)("motivo %s gera a mensagem do design", (motivo, mensagem) => {
     // O detalhe serve só para o log: a mensagem exata prova que ele não vaza para o agente.
-    const erro = new FonteIndisponivelError({ fonte: "BrasilAPI", motivo, detalhe: "HTTP 503" });
+    const erro = new FonteIndisponivelError({
+      acao: "consultar o CNPJ",
+      fonte: "a BrasilAPI",
+      motivo,
+      detalhe: "HTTP 503",
+    });
 
     expect(erro).toBeInstanceOf(Error);
     expect(erro.message).toBe(mensagem);
     expect(erro.motivo).toBe(motivo);
     expect(erro.detalhe).toBe("HTTP 503");
+  });
+
+  test.each([
+    [
+      "tempo_esgotado",
+      "Não foi possível consultar as sanções: o Portal da Transparência não respondeu em 10 segundos. Tente de novo em alguns minutos.",
+    ],
+    [
+      "rede",
+      "Não foi possível consultar as sanções: falha de conexão com o Portal da Transparência. Tente de novo em alguns minutos.",
+    ],
+    [
+      "limite_requisicoes",
+      "Não foi possível consultar as sanções: o Portal da Transparência recusou o pedido por excesso de consultas. Espere um minuto e tente de novo.",
+    ],
+    [
+      "resposta_http",
+      "Não foi possível consultar as sanções: o Portal da Transparência respondeu com erro. Tente de novo em alguns minutos.",
+    ],
+    [
+      "resposta_invalida",
+      "Não foi possível consultar as sanções: o Portal da Transparência devolveu uma resposta em formato inesperado.",
+    ],
+  ] as const)("com a ação e a fonte das sanções, motivo %s gera a mensagem do design", (motivo, mensagem) => {
+    // A fonte vem com o artigo ("o"), e os moldes não podem acrescentar outro.
+    const erro = new FonteIndisponivelError({
+      acao: "consultar as sanções",
+      fonte: "o Portal da Transparência",
+      motivo,
+    });
+
+    expect(erro.message).toBe(mensagem);
+    expect(erro.motivo).toBe(motivo);
   });
 });

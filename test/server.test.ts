@@ -112,7 +112,12 @@ describe("servidor MCP: consultar_cnpj", () => {
   });
 
   test("CA-08: falha da fonte dá isError com a mensagem do erro, sem stack trace", async () => {
-    const erro = new FonteIndisponivelError({ fonte: "BrasilAPI", motivo: "tempo_esgotado", detalhe: "HTTP 503" });
+    const erro = new FonteIndisponivelError({
+      acao: "consultar o CNPJ",
+      fonte: "a BrasilAPI",
+      motivo: "tempo_esgotado",
+      detalhe: "HTTP 503",
+    });
     // Garante que o teste não passa à toa: o erro tem stack.
     expect(erro.stack).toMatch(/^\s+at /m);
     const { cliente } = await conectar(async () => {

@@ -7,7 +7,11 @@ import type { ConsultaCnpjPort } from "../domain/ports.ts";
 /** Tipo próprio em vez de `typeof fetch`: o do Bun tem extras (`preconnect`) que um fake não teria. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** Rótulo dos logs. */
 const FONTE = "BrasilAPI";
+/** Como a fonte e a ação entram na mensagem ao agente. */
+const ACAO = "consultar o CNPJ";
+const FONTE_NA_FRASE = "a BrasilAPI";
 const URL_BASE = "https://brasilapi.com.br/api/cnpj/v1";
 
 /**
@@ -52,7 +56,7 @@ export function criarConsultaCnpjBrasilApi(opcoes: { fetch: Fetch; timeoutMs?: n
       /** Loga uma linha com CNPJ, motivo e detalhe (status ou causa), nunca o corpo da resposta. */
       const falha = (motivo: MotivoFalhaFonte, detalhe: string) => {
         console.error(`${FONTE}: falha ao consultar o CNPJ ${cnpj} (motivo: ${motivo}; ${detalhe})`);
-        return new FonteIndisponivelError({ fonte: FONTE, motivo, detalhe });
+        return new FonteIndisponivelError({ acao: ACAO, fonte: FONTE_NA_FRASE, motivo, detalhe });
       };
       const falhaDeConexao = (erro: unknown) =>
         falha(sinal.aborted ? "tempo_esgotado" : "rede", descreverErro(erro));
