@@ -308,7 +308,7 @@ O Claude Code inicia o servidor com a pasta de trabalho dele, que pode ser outra
 Por isso, o registro usa caminhos absolutos e o `--env-file`:
 
 ```sh
-claude mcp add --scope user mcp-empresas-br -- \
+claude mcp add --scope user empresas-br -- \
   <caminho-do-bun> --env-file=<pasta-do-projeto>/.env <pasta-do-projeto>/src/index.ts
 ```
 
