@@ -42,3 +42,19 @@ export class FonteIndisponivelError extends Error {
     this.detalhe = opcoes.detalhe;
   }
 }
+
+export type MotivoFalhaChave = "ausente" | "recusada";
+
+/**
+ * A chave de API da fonte falta ou foi recusada. A `message` é o texto final para o agente e
+ * vem pronta do adaptador, porque cita a variável de ambiente e o endereço de cadastro da fonte.
+ */
+export class ChaveApiError extends Error {
+  readonly motivo: MotivoFalhaChave;
+
+  constructor(opcoes: { motivo: MotivoFalhaChave; mensagem: string }) {
+    super(opcoes.mensagem);
+    this.name = "ChaveApiError";
+    this.motivo = opcoes.motivo;
+  }
+}

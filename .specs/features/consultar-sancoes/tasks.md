@@ -15,7 +15,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | Tarefa | O quê | CAs | Depende de | Status |
 |---|---|---|---|---|
 | T1 | Generalizar o `erros.ts` | — | — | feita |
-| T2 | Sanção, erro de chave, porta e caso de uso | CA-01, CA-04, CA-05, CA-08, CA-12 | T1 | pendente |
+| T2 | Sanção, erro de chave, porta e caso de uso | CA-01, CA-04, CA-05, CA-08, CA-12 | T1 | feita |
 | T3 | Adaptador Portal: sucesso, mapeamento e paginação | CA-02, CA-03, CA-06 | T2 | pendente |
 | T4 | Adaptador Portal: chave e falhas | CA-09, CA-10, CA-12 | T3 | pendente |
 | T5 | Servidor MCP e tool `consultar_sancoes` | CA-01, CA-02, CA-04 a CA-09, CA-11, CA-12, CA-13 | T4 | pendente |
