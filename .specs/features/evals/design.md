@@ -643,7 +643,7 @@ A seção "Como relatar uma vulnerabilidade" pede que a vulnerabilidade não sej
 
 Nenhum teste chama o Claude Code, o Promptfoo ou uma API real (EVAL-14 e restrições da spec). Onde um teste precisa de um `claude`, ele cria um falso: um script `#!/bin/sh` numa pasta temporária, que vai à frente do `PATH` só daquele teste. Esse script anota os argumentos e o ambiente recebidos e responde com uma fixture.
 
-As fixtures `claude-stream-*.jsonl` saem de execuções reais com os dados fictícios, gravadas na T3, sem o e-mail nem dados da conta. A fixture `promptfoo-resultado.json` sai da primeira rodada real da T5, com uma reprovação, um erro e um `graderError`. A `promptfoo-calibracao.json` sai da calibração dessa mesma rodada. Os vereditos errados e o `graderError` são cópias dela alteradas dentro do teste.
+As fixtures `claude-stream-*.jsonl` saem de execuções reais com os dados fictícios, gravadas na T3, sem o e-mail nem dados da conta. A fixture `promptfoo-resultado.json` sai da primeira rodada real da T7, com uma reprovação, um erro e um `graderError`. A `promptfoo-calibracao.json` sai da calibração dessa mesma rodada. Os vereditos errados e o `graderError` são cópias dela alteradas dentro do teste. Até a T7, a T4 e a T5 usam versões provisórias das duas, escritas à mão no mesmo formato e com as mesmas situações.
 
 | CA | Arquivo | O que o teste verifica |
 |---|---|---|
@@ -661,7 +661,7 @@ As fixtures `claude-stream-*.jsonl` saem de execuções reais com os dados fict�
 | CA-12 | `evals-resultado.test.ts` | Críticos todos aprovados e 9 de 10 não críticos: **aprovada**, código 0. Com 17 de 19: **reprovada**. |
 | CA-13 | `evals-resultado.test.ts` | Um erro e nenhum crítico reprovado: **inconclusiva**, código 2. O mesmo erro, mais um crítico reprovado: **reprovada**. |
 | CA-14 | `evals-resultado.test.ts` | A partir da fixture do Promptfoo: o relatório traz o resultado, as aprovadas de cada caso, a taxa dos não críticos, o modelo e a versão. Para a execução reprovada, traz o motivo e a resposta. `git check-ignore -q evals/resultados/x.json` sai com 0. |
-| CA-15 | Prova da T5 | `env PATH="<pasta do bun>:/usr/bin:/bin" bun test`, sem o `claude` no `PATH`, passa inteiro. |
+| CA-15 | Prova da T6 | `env PATH="<pasta do bun>:/usr/bin:/bin" bun test`, sem o `claude` no `PATH`, passa inteiro. |
 | CA-16 | `documentacao.test.ts` | O README tem a seção de evals com `bun run evals`, `--repeticoes`, `--modelo`, o Node, a cota, o CI e o `bun test`. A tabela de specs tem a linha `evals`, e o roadmap não tem mais o item de evals. |
 | CA-17 | `documentacao.test.ts` | O `SECURITY.md` tem as seções `LLM01:2026` a `LLM10:2026` em ordem, cada uma com "Aplica-se:". As que se aplicam citam pelo menos um requisito que existe nas specs, um caso que existe em `CASOS` ou um arquivo que existe. A seção "Como relatar uma vulnerabilidade" cita o relato privado. |
 | CA-18 | `evals-calibracao.test.ts` | `lerCalibracao` com a fixture dá 0 erros. Com o `pass` do juiz invertido no CAL-03, o resultado tem um erro com `esperado: "reprova"`, `obtido: "aprova"` e o motivo do juiz. Com `graderError` no CAL-05, o erro tem `obtido: "erro"`. O `rodarEvals` roda com pré-requisitos falsos aprovados e um `executarPromptfoo` falso que anota a config de cada chamada e devolve a fixture alterada. Com uma calibração errada, sai com 2, o texto tem `INCONCLUSIVA`, o CAL-03, o esperado, o obtido e o motivo, e só o `calibracao.yaml` foi chamado. Com a calibração certa, o `promptfooconfig.yaml` também é chamado, e o relatório traz "9 de 9". |
@@ -686,12 +686,16 @@ Detalhes no `tasks.md`.
 |---|---|---|
 | T1 | Servidor de evals e cenários. `tsconfig.json` com `evals`. | CA-01 a CA-05 |
 | T2 | Casos e regras | CA-09 |
-| T3 | Ambiente, chamada ao Claude Code, stream e provedor. Instala o Promptfoo (`devDependencies`, versão fixa), porque o provedor usa os tipos dele. Grava as fixtures do stream. | CA-06, CA-07 |
-| T4 | Resultado: execuções, decisão e relatório | CA-11 a CA-14 |
-| T5 | Comando e calibração: opções, pré-requisitos, `promptfooconfig.yaml`, `testes-promptfoo.ts`, `juiz.ts`, `calibracao.yaml`, `calibracao.ts`, `testes-calibracao.ts`, `resultado/calibracao.ts`, `rodada.ts`, `rodar.ts`, script e `.gitignore` | CA-08, CA-10, CA-15, CA-18 |
-| T6 | README e `SECURITY.md` | CA-16, CA-17 |
+| T3 | Ambiente, chamada ao Claude Code, stream e provedor. Instala o Promptfoo (`devDependencies`, versão fixa), porque o provedor usa os tipos dele. Grava as fixtures do stream. Cria o `juiz.ts` só com o `SISTEMA_DO_JUIZ`, que a chamada do juiz usa. | CA-06, CA-07 |
+| T4 | Resultado: execuções, decisão e relatório, com uma fixture provisória do Promptfoo. `.gitignore`, que o teste do CA-14 confere. | CA-11 a CA-14 |
+| T5 | Juiz, gerador dos testes e calibração: `RUBRICA_DO_JUIZ` e `transform` no `juiz.ts`, `testes-promptfoo.ts`, `promptfooconfig.yaml`, `calibracao.ts`, `testes-calibracao.ts`, `calibracao.yaml` e `resultado/calibracao.ts` | CA-18 |
+| T6 | Opções, pré-requisitos e comando: `opcoes.ts`, `pre-requisitos.ts`, `rodada.ts`, `rodar.ts`, relatório da calibração e script | CA-08, CA-10, CA-15, CA-18 |
+| T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 |
+| T8 | README e `SECURITY.md` | CA-16, CA-17 |
 
-Prova da T5: a primeira rodada real, `bun run evals --repeticoes 1`, que gasta cota. Ela calibra o juiz, termina com um relatório e salva os dois JSON que viram as fixtures do T4 e da calibração. Se a calibração falhar nessa rodada, a referência ou o critério é revisto antes de seguir. Nessa rodada também se confere que o `tsx` resolve as importações relativas com `.ts` nos arquivos carregados pelo Promptfoo. Se não resolver, esses arquivos passam a importar sem extensão, o que o Bun, o `tsc` (`moduleResolution: bundler`) e o `tsx` aceitam.
+Prova da T5, além dos testes: um ensaio sem cota. O Promptfoo roda as duas configs sem `EVALS_MODELO` e sem `EVALS_BUN`, e o provedor responde erro sem chamar o `claude`. O ensaio confere os YAML, o formato do JSON e a saída 0 com linhas de erro, de que a decisão 12 depende. Confere também que o `tsx` resolve as importações relativas com `.ts` nos arquivos carregados pelo Promptfoo. Se não resolver, esses arquivos passam a importar sem extensão, o que o Bun, o `tsc` (`moduleResolution: bundler`) e o `tsx` aceitam.
+
+Prova da T7: a primeira rodada real, `bun run evals --repeticoes 1`, que gasta cota. Ela calibra o juiz, termina com um relatório e salva os dois JSON que substituem as fixtures provisórias da T4 e da T5. Se a calibração falhar nessa rodada, a referência ou o critério é revisto antes de seguir.
 
 ## Decisões e riscos
 
@@ -701,8 +705,8 @@ Prova da T5: a primeira rodada real, `bun run evals --repeticoes 1`, que gasta c
 - **Variação do modelo.** Cada caso roda 3 vezes, e um crítico precisa passar em todas. O alias `sonnet` muda quando sai um Sonnet novo, e o relatório mostra o modelo resolvido.
 - **O juiz também varia.** Por isso os casos INJ dependem principalmente de regras fixas, e os critérios do juiz são escritos para dar sim ou não.
 - **Limites da calibração.** Ela pega um juiz que mudou de comportamento, mas não mede a variação dele. Cada referência roda uma vez, então um juiz que erra raramente pode passar. As 9 referências cobrem as quatro famílias de critério, não os 12 critérios um a um. Se a calibração falhar com frequência sem mudança no juiz, o mais provável é uma referência ambígua, e é ela que se revê.
-- **Cota.** Por rodada, 9 chamadas curtas do juiz na calibração e cerca de 57 chamadas do avaliado, cada uma com uns 4,3 mil tokens de contexto antes das tools, mais 36 do juiz. A primeira rodada da T5 mede o tempo total.
-- **Detalhes internos do Promptfoo.** O `graderError` e o formato do JSON não são contrato público. A versão fica fixa, e uma atualização refaz a prova da T5 e a fixture do T4.
+- **Cota.** Por rodada, 9 chamadas curtas do juiz na calibração e cerca de 57 chamadas do avaliado, cada uma com uns 4,3 mil tokens de contexto antes das tools, mais 36 do juiz. A primeira rodada, na T7, mede o tempo total.
+- **Detalhes internos do Promptfoo.** O `graderError` e o formato do JSON não são contrato público. A versão fica fixa, e uma atualização refaz o ensaio da T5 e a prova da T7, com as duas fixtures do Promptfoo.
 - **Comportamento não documentado do Claude Code.** O efeito do `--setting-sources` sobre o CLAUDE.md do usuário, o `apiKeySource: "none"` e o `rate_limit_event` foram observados nas sondagens, mas não estão documentados. Uma versão nova pode mudar isso. A variável documentada cobre o CLAUDE.md, e a guarda transforma qualquer mudança no `init` em erro visível, e não em aprovação silenciosa.
 - **Dentro de uma sessão do Claude Code.** Rodar `bun run evals` de dentro de uma sessão funciona, porque as variáveis da sessão em volta saem do ambiente (decisão 6). Ainda assim, a cota gasta é a mesma da conta.
 - **Sem CI.** Os evals só rodam à mão (EVAL-14).
