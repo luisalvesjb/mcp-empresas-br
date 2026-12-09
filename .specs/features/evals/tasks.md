@@ -18,7 +18,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 
 | Tarefa | O quê | CAs | Depende de | Status |
 |---|---|---|---|---|
-| T1 | Servidor de evals e cenários | CA-01 a CA-05 | — | pendente |
+| T1 | Servidor de evals e cenários | CA-01 a CA-05 | — | feita |
 | T2 | Casos e regras | CA-09 | T1 | pendente |
 | T3 | Ambiente, chamada ao Claude Code, stream e provedor | CA-06, CA-07 | T1 | pendente |
 | T4 | Resultado: execuções, decisão e relatório | CA-11 a CA-14 | T2, T3 | pendente |
