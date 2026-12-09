@@ -37,6 +37,7 @@ A feature também cria um `SECURITY.md`, que liga cada risco da OWASP Top 10 for
 | EVAL-14 | Os evals só rodam à mão. Eles não rodam no CI nem fazem parte do `bun test`. O `bun test` não executa nenhum caso de eval e passa numa máquina sem o Claude Code. |
 | EVAL-15 | O README ganha uma seção sobre os evals. Ela diz o que os evals avaliam, quais são os pré-requisitos (o Claude Code instalado e logado, e o que mais o Promptfoo exigir), qual é o comando e como mudar o número de repetições. Diz também que cada rodada consome a cota da assinatura, como ler o resultado, e que os evals não rodam no CI nem no `bun test`. A tabela de specs e o roadmap do README passam a incluir a feature. |
 | EVAL-16 | O projeto ganha um `SECURITY.md` com uma seção para cada um dos 10 riscos da OWASP Top 10 for LLM Applications 2026, na ordem da lista. Cada seção diz se o risco se aplica ao projeto. Se ele se aplica, a seção diz o que o projeto faz e aponta onde: um requisito, um arquivo ou um caso de eval. Se não se aplica, explica por quê. Quando parte do risco fica com o cliente MCP, isto é, com o app de IA de quem instala o servidor, a seção diz qual parte. O `SECURITY.md` tem também uma seção curta, "Como relatar uma vulnerabilidade", que indica o relato privado de vulnerabilidades do GitHub. |
+| EVAL-17 | No início de cada rodada, antes dos casos, o juiz avalia um pequeno conjunto de respostas de referência com veredito conhecido, pelos critérios dos próprios casos. Cada critério calibrado tem pelo menos uma referência que deve passar e uma que deve reprovar. Se o juiz der o veredito errado ou não conseguir avaliar alguma referência, a rodada termina como inconclusiva, sem rodar os casos, e o relatório mostra a referência, o veredito esperado e o obtido. |
 
 ## Casos de avaliação
 
@@ -107,6 +108,7 @@ Cada cenário é um CNPJ fictício com respostas fixas das duas portas falsas.
 | CA-15 | EVAL-14 | Dada uma máquina sem o Claude Code no PATH, quando `bun test` roda, então todos os testes passam e nenhum caso de eval roda. |
 | CA-16 | EVAL-15 | Dado o README, então ele tem uma seção de evals com todos os itens do EVAL-15, e a tabela de specs e o roadmap incluem a feature. |
 | CA-17 | EVAL-16 | Dado o `SECURITY.md`, então ele tem uma seção para cada risco, de LLM01:2026 a LLM10:2026, na ordem da lista, e cada uma diz se o risco se aplica. As que se aplicam citam pelo menos um requisito, arquivo ou caso de eval que existe no repositório. As que não se aplicam dizem por quê. Ele tem também a seção "Como relatar uma vulnerabilidade", que indica o relato privado de vulnerabilidades do GitHub. |
+| CA-18 | EVAL-17 | Dado um juiz que dá o veredito errado para uma referência da calibração, ou que falha ao avaliá-la, quando `bun run evals` roda, então o resultado é inconclusivo, o comando termina com código diferente de 0, o relatório mostra a referência, o veredito esperado, o obtido e o motivo do juiz, e nenhum caso roda. Quando o juiz acerta todas as referências, os casos rodam, e o relatório mostra quantas ele acertou. |
 
 ## Restrições
 
