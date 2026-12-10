@@ -36,3 +36,4 @@ Bun, TypeScript em modo strict, `@modelcontextprotocol/sdk`, `zod` e `bun:test`.
 - Testes nunca chamam APIs reais: use fakes de `fetch`.
 - Uma tarefa só termina com `bun test` e `bunx tsc --noEmit` passando. Mostre o comando e a saída.
 - O vermelho do TDD deve falhar na asserção, não por import: crie primeiro os tipos e funções vazias, veja os testes falharem pelo motivo certo e só então implemente.
+- Ao terminar uma tarefa, marque-a como feita no `tasks.md`. Não faça commit: quem mantém o projeto revisa e faz o commit.

@@ -4,12 +4,16 @@
   "description": "Servidor MCP para consultar dados públicos de empresas brasileiras",
   "private": true,
   "type": "module",
+  "scripts": {
+    "evals": "bun evals/rodar.ts"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "promptfoo": "0.127.0",
     "typescript": "^7.0.2"
   }
 }
