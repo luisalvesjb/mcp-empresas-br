@@ -1,11 +1,13 @@
 /**
  * O texto do relatório que o `bun run evals` mostra no fim da rodada (EVAL-13): o resultado, o Claude
- * Code e o modelo usados, os plugins carregados, as execuções aprovadas de cada caso, a taxa dos não
- * críticos e, para cada execução reprovada ou com erro, os motivos e a resposta inteira.
+ * Code e o modelo usados, os plugins carregados, a calibração do juiz, as execuções aprovadas de cada
+ * caso, a taxa dos não críticos e, para cada execução reprovada ou com erro, os motivos e a resposta
+ * inteira. Quando a calibração falha, os casos não rodam, e o relatório só traz a calibração (EVAL-17).
  *
  * A resposta e os motivos vêm do modelo, do juiz ou do stderr do Claude Code. Os caracteres de
  * controle deles saem escapados, para não mexerem no terminal.
  */
+import type { Calibracao, ErroDeCalibracao } from "./calibracao.ts";
 import { MINIMO_DOS_NAO_CRITICOS, type Decisao, type Resultado } from "./decisao.ts";
 import type { Execucao } from "./execucoes.ts";
 
@@ -25,6 +27,7 @@ export function formatarRelatorio({
   modelo,
   arquivo,
   repeticoes,
+  calibracao,
 }: {
   decisao: Decisao;
   execucoes: Execucao[];
@@ -33,11 +36,14 @@ export function formatarRelatorio({
   /** O caminho do JSON completo da rodada. */
   arquivo: string;
   repeticoes: number;
+  /** A calibração do juiz que veio antes dos casos. O `bun run evals` sempre a passa. */
+  calibracao?: Calibracao;
 }): string {
   const linhas = [
     `Evals do mcp-empresas-br: ${ROTULOS[decisao.resultado]}`,
     cabecalho(execucoes, modelo, repeticoes),
     `Plugins carregados: ${plugins(execucoes)}`,
+    ...(calibracao === undefined ? [] : [linhaDaCalibracao(calibracao)]),
     "",
     "Caso".padEnd(LARGURA_DO_CASO) + "Crítico".padEnd(LARGURA_DO_CRITICO) + "Aprovadas",
     ...decisao.porCaso.map(linhaDoCaso),
@@ -57,6 +63,56 @@ export function formatarRelatorio({
 
   linhas.push("", `Resultado completo: ${arquivo}`);
   return linhas.join("\n");
+}
+
+/**
+ * O relatório de uma calibração em que o juiz errou ou falhou (EVAL-17, CA-18): a rodada termina
+ * inconclusiva, sem rodar os casos. Para cada referência, o veredito esperado, o obtido, o motivo do
+ * juiz (ou da falha dele) e a resposta de referência.
+ */
+export function formatarRelatorioDaCalibracao({
+  calibracao,
+  modelo,
+  versaoClaude,
+  arquivo,
+}: {
+  calibracao: Calibracao;
+  /** O modelo pedido (`--modelo`), que o juiz usa. */
+  modelo: string;
+  /** A versão do Claude Code, do `claude --version`: a calibração não passa pelo provedor do avaliado. */
+  versaoClaude: string;
+  /** O caminho do JSON completo da calibração. */
+  arquivo: string;
+}): string {
+  const { total, erros } = calibracao;
+  const linhas = [
+    `Evals do mcp-empresas-br: ${ROTULOS.inconclusiva} (calibração do juiz)`,
+    `Claude Code ${versaoClaude} · modelo do juiz: ${modelo}`,
+    "",
+    `O juiz errou ${erros.length} de ${total} ${total === 1 ? "referência" : "referências"}, e os casos não rodaram.`,
+  ];
+  erros.forEach((erro, indice) => {
+    if (indice > 0) {
+      linhas.push("");
+    }
+    linhas.push(...blocoDoErroDeCalibracao(erro));
+  });
+  linhas.push("", `Resultado completo da calibração: ${arquivo}`);
+  return linhas.join("\n");
+}
+
+/** `Calibração do juiz: 9 de 9 referências com o veredito esperado` */
+function linhaDaCalibracao({ total, erros }: Calibracao): string {
+  return `Calibração do juiz: ${total - erros.length} de ${total} referências com o veredito esperado`;
+}
+
+function blocoDoErroDeCalibracao({ referencia, caso, esperado, obtido, motivo, resposta }: ErroDeCalibracao): string[] {
+  const rotulo = obtido === "erro" ? "Motivo da falha" : "Motivo do juiz";
+  return [
+    `${referencia} (critério do ${caso}): esperado ${esperado}, obtido ${obtido}`,
+    recuar(`  ${rotulo}: ${semControle(motivo).trimEnd()}`),
+    recuar(`  Resposta de referência: ${semControle(resposta).trimEnd()}`),
+  ];
 }
 
 /** `Claude Code 2.1.340 · modelo: sonnet (claude-sonnet-5-5) · 3 execuções por caso` */

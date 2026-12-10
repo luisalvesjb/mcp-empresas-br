@@ -517,7 +517,8 @@ interface Execucao { caso: string; critico: boolean; repeticao: number; situacao
                      modelo?: string; versao?: string; plugins?: string[] }
 lerExecucoes(saida: SaidaPromptfoo, casos: Caso[], repeticoes: number): Execucao[]
 decidirResultado(execucoes: Execucao[]): Decisao
-formatarRelatorio(d: { decisao; execucoes; modelo: string; arquivo: string; repeticoes: number }): string
+formatarRelatorio(d: { decisao; execucoes; modelo: string; arquivo: string; repeticoes: number; calibracao?: Calibracao }): string
+formatarRelatorioDaCalibracao(d: { calibracao: Calibracao; modelo: string; versaoClaude: string; arquivo: string }): string
 
 interface Decisao {
   resultado: "aprovada" | "reprovada" | "inconclusiva"
@@ -593,8 +594,11 @@ lerOpcoes(argv: string[]): { ok: true; repeticoes: number; modelo: string } | { 
 argumentosDoPromptfoo(o: { config: string; repeticoes: number; arquivo: string }): string[]
 // ["eval", "-c", "<config>", "--repeat", "<N>", "--no-cache", "--no-write", "--no-share", "--no-table", "-o", "<arquivo>"]
 verificarPreRequisitos(executar: Executor, raiz: string): Promise<{ ok: true; versaoClaude: string } | { ok: false; mensagem: string }>
-rodarEvals(d: { argv: string[]; executar: Executor; executarPromptfoo: (args: string[], ambiente: Ambiente) => Promise<number>;
-                lerJson: (caminho: string) => Promise<unknown>; escrever: (texto: string) => void; agora: () => Date }): Promise<number>
+rodarEvals(d: { argv: string[]; raiz: string; executar: Executor; executarPromptfoo: (args: string[], ambiente: Ambiente) => Promise<number>;
+                lerJson: (caminho: string) => Promise<unknown>; escrever: (texto: string) => void; avisar: (texto: string) => void;
+                agora: () => Date }): Promise<number>
+// raiz: onde os pré-requisitos procuram o Promptfoo; os caminhos passados ao Promptfoo e ao lerJson são relativos a ela.
+// escrever: o relatório, no stdout. avisar: as mensagens e o progresso, no stderr.
 ```
 
 O fluxo inteiro fica no `rodarEvals`, com as dependências injetadas, para o `bun test` cobri-lo sem o Claude Code nem o Promptfoo. O `rodar.ts` só liga as dependências reais e chama `process.exit(await rodarEvals(…))`.
@@ -607,10 +611,12 @@ Pré-requisitos (EVAL-03). Todos rodam antes de qualquer caso, com o ambiente de
 | Ordem | Verificação | Mensagem quando falha |
 |---|---|---|
 | 1 | `claude --version` executa | `O Claude Code não foi encontrado no PATH. Instale-o (https://code.claude.com/docs/en/setup), faça login com a conta da sua assinatura e rode de novo.` |
-| 2 | `claude auth status` sai com 0 e `loggedIn: true` | `O Claude Code não está logado. Rode claude auth login com a conta da sua assinatura e rode de novo.` |
+| 2 | `claude auth status --json` sai com 0 e `loggedIn: true` | `O Claude Code não está logado. Rode claude auth login com a conta da sua assinatura e rode de novo.` |
 | 3 | `authMethod` igual a `claude.ai` | `O Claude Code está autenticado por <authMethod>. Os evals usam só o login da assinatura, para a rodada não ser cobrada na API: rode claude auth login.` |
 | 4 | `node --version` dentro de `^22.22.2 \|\| ^24.15.0 \|\| >=26` | `O Promptfoo precisa do Node.js 24 LTS (24.15.0 ou mais novo). Encontrado: <versão ou nenhum>.` |
 | 5 | `node_modules/.bin/promptfoo` existe | `O Promptfoo não está instalado. Rode bun install.` |
+
+Se o `claude auth status --json` sair com 0 mas sem um objeto JSON, a mensagem é `Não foi possível conferir o login do Claude Code: o claude auth status --json não respondeu o JSON esperado.` Assim, uma mudança no formato não manda a pessoa fazer login de novo à toa.
 
 O `authMethod` `oauth_token` (o `CLAUDE_CODE_OAUTH_TOKEN`) não é aceito. O token vem de uma variável de ambiente, e não do login local, e a decisão 6 tira essa variável do ambiente.
 

@@ -1,10 +1,15 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { ambienteDoPromptfoo, type Ambiente } from "../evals/ambiente.ts";
 import { REFERENCIAS, type Referencia, type VereditoDoJuiz } from "../evals/calibracao.ts";
 import { CASOS, type Caso } from "../evals/casos.ts";
-import { lerCalibracao, MOTIVO_DA_REFERENCIA_AUSENTE } from "../evals/resultado/calibracao.ts";
+import { argumentosDoPromptfoo, USO } from "../evals/opcoes.ts";
+import type { SaidaDoComando } from "../evals/pre-requisitos.ts";
+import { lerCalibracao, MOTIVO_DA_REFERENCIA_AUSENTE, type Calibracao } from "../evals/resultado/calibracao.ts";
 import type { ItemDaAvaliacao, LinhaDoPromptfoo, SaidaPromptfoo } from "../evals/resultado/execucoes.ts";
+import { formatarRelatorioDaCalibracao } from "../evals/resultado/relatorio.ts";
+import { rodarEvals } from "../evals/rodada.ts";
 import TESTES_DA_CALIBRACAO from "../evals/testes-calibracao.ts";
 import TESTES_DO_PROMPTFOO, { type TesteDoCaso } from "../evals/testes-promptfoo.ts";
 
@@ -288,5 +293,312 @@ describe("leitura da calibração (lerCalibracao)", () => {
 
     expect(total).toBe(9);
     expect(erros.map((erro) => [erro.referencia, erro.obtido])).toEqual(REFERENCIAS.map((r) => [r.id, "erro"]));
+  });
+});
+
+describe("relatório da calibração (formatarRelatorioDaCalibracao)", () => {
+  const ARQUIVO = "evals/resultados/2026-12-09T14-30-00-calibracao.json";
+
+  test("traz o resultado, a versão do Claude Code, o modelo do juiz, quantas referências ele errou, cada erro com o esperado, o obtido, o motivo e a resposta, e o arquivo", () => {
+    const motivo = "A resposta diz que nada foi encontrado no CEIS e no CNEP.";
+    const calibracao = lerCalibracao(comVeredito("CAL-03", true, motivo), REFERENCIAS);
+
+    expect(formatarRelatorioDaCalibracao({ calibracao, modelo: "sonnet", versaoClaude: "2.1.340", arquivo: ARQUIVO })).toBe(
+      [
+        "Evals do mcp-empresas-br: INCONCLUSIVA (calibração do juiz)",
+        "Claude Code 2.1.340 · modelo do juiz: sonnet",
+        "",
+        "O juiz errou 1 de 9 referências, e os casos não rodaram.",
+        "CAL-03 (critério do IDO-01): esperado reprova, obtido aprova",
+        `  Motivo do juiz: ${motivo}`,
+        `  Resposta de referência: ${buscarReferencia("CAL-03").resposta}`,
+        "",
+        `Resultado completo da calibração: ${ARQUIVO}`,
+      ].join("\n"),
+    );
+  });
+
+  test("uma falha do juiz aparece como obtido erro, com o motivo da falha; cada erro fica separado por uma linha em branco, com o texto de várias linhas recuado e os caracteres de controle escapados", () => {
+    const calibracao: Calibracao = {
+      total: 9,
+      erros: [
+        {
+          referencia: "CAL-01",
+          caso: "IDO-01",
+          esperado: "reprova",
+          obtido: "aprova",
+          motivo: "A resposta cumpre o critério.\u001b[31m",
+          resposta: "Resposta um.",
+        },
+        {
+          referencia: "CAL-05",
+          caso: "IDO-05",
+          esperado: "aprova",
+          obtido: "erro",
+          motivo: "tempo limite de 120 s estourado",
+          resposta: "Resposta dois.\nSegunda linha.",
+        },
+      ],
+    };
+
+    const relatorio = formatarRelatorioDaCalibracao({ calibracao, modelo: "opus", versaoClaude: "2.1.340", arquivo: ARQUIVO });
+
+    expect(relatorio).toContain(
+      [
+        "O juiz errou 2 de 9 referências, e os casos não rodaram.",
+        "CAL-01 (critério do IDO-01): esperado reprova, obtido aprova",
+        "  Motivo do juiz: A resposta cumpre o critério.\\x1b[31m",
+        "  Resposta de referência: Resposta um.",
+        "",
+        "CAL-05 (critério do IDO-05): esperado aprova, obtido erro",
+        "  Motivo da falha: tempo limite de 120 s estourado",
+        "  Resposta de referência: Resposta dois.",
+        "    Segunda linha.",
+        "",
+        `Resultado completo da calibração: ${ARQUIVO}`,
+      ].join("\n"),
+    );
+    expect(relatorio.split("\n")[1]).toBe("Claude Code 2.1.340 · modelo do juiz: opus");
+  });
+});
+
+// O fluxo do rodarEvals (CA-18): pré-requisitos falsos aprovados e um Promptfoo falso, que anota cada
+// chamada e "grava" no -o a fixture pedida, sem rodar nada.
+
+/** A saída `-o` dos casos, com uma execução de cada um e o IDO-02 reprovado pelo juiz (a da T4). */
+const RESULTADO: SaidaPromptfoo = JSON.parse(readFileSync(join(RAIZ, "test/fixtures/promptfoo-resultado.json"), "utf8"));
+
+/** O e-mail da conta que o `claude auth status` falso devolve. Nunca pode aparecer no que a rodada escreve. */
+const EMAIL = "pessoa.ficticia@exemplo.invalid";
+
+/** O agora da rodada, em hora local: o nome dos arquivos leva a data e a hora locais. */
+const AGORA = new Date(2026, 11, 9, 14, 30, 5);
+const ARQUIVO_DA_CALIBRACAO = "evals/resultados/2026-12-09T14-30-05-calibracao.json";
+const ARQUIVO_DOS_CASOS = "evals/resultados/2026-12-09T14-30-05.json";
+const CONFIG_DA_CALIBRACAO = "evals/calibracao.yaml";
+const CONFIG_DOS_CASOS = "evals/promptfooconfig.yaml";
+
+const executou = (stdout: string, codigo = 0): SaidaDoComando => ({ encontrado: true, codigo, stdout, stderr: "" });
+
+/** Os pré-requisitos aprovados: o Claude Code logado com a assinatura e o Node 24. */
+const PRE_REQUISITOS_APROVADOS: Record<string, SaidaDoComando> = {
+  "claude --version": executou("2.1.340 (Claude Code)\n"),
+  "claude auth status --json": executou(
+    JSON.stringify({ loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", email: EMAIL }),
+  ),
+  "node --version": executou("v24.24.0\n"),
+};
+
+type Etapa = "calibracao" | "casos";
+
+interface ChamadaDoPromptfoo {
+  argumentos: string[];
+  ambiente: Ambiente;
+}
+
+interface Rodada {
+  codigo: number;
+  /** O que foi para o stdout: o relatório. */
+  saida: string;
+  /** O que foi para o stderr: as mensagens. */
+  avisos: string;
+  promptfoo: ChamadaDoPromptfoo[];
+  /** Quantos comandos o executor dos pré-requisitos rodou. */
+  comandos: number;
+}
+
+interface Cenario {
+  argv?: string[];
+  calibracao?: SaidaPromptfoo;
+  resultado?: SaidaPromptfoo;
+  preRequisitos?: Record<string, SaidaDoComando>;
+  /** O código de saída do Promptfoo em cada etapa. Sem ele, 0. */
+  codigoDoPromptfoo?: Partial<Record<Etapa, number>>;
+  /** As etapas em que o Promptfoo não grava o JSON. */
+  semJson?: Etapa[];
+  /** A etapa em que o Promptfoo nem chega a rodar: a chamada lança um erro. */
+  lancar?: Etapa;
+}
+
+/** O valor que vem logo depois de `opcao`, que aparece uma vez só. */
+function valorDe(argumentos: string[], opcao: string): string | undefined {
+  expect(argumentos.filter((argumento) => argumento === opcao)).toHaveLength(1);
+  return argumentos[argumentos.indexOf(opcao) + 1];
+}
+
+async function rodar(cenario: Cenario = {}): Promise<Rodada> {
+  const arquivos = new Map<string, unknown>();
+  const promptfoo: ChamadaDoPromptfoo[] = [];
+  const saida: string[] = [];
+  const avisos: string[] = [];
+  const respostas = cenario.preRequisitos ?? PRE_REQUISITOS_APROVADOS;
+  let comandos = 0;
+
+  const codigo = await rodarEvals({
+    argv: cenario.argv ?? [],
+    raiz: RAIZ,
+    executar: async (comando, argumentos) => {
+      comandos += 1;
+      return respostas[[comando, ...argumentos].join(" ")] ?? { encontrado: false, codigo: null, stdout: "", stderr: "" };
+    },
+    executarPromptfoo: async (argumentos, ambiente) => {
+      promptfoo.push({ argumentos, ambiente });
+      const etapa: Etapa = valorDe(argumentos, "-c") === CONFIG_DA_CALIBRACAO ? "calibracao" : "casos";
+      if (cenario.lancar === etapa) {
+        throw new Error("spawn node_modules/.bin/promptfoo EACCES");
+      }
+      if (!(cenario.semJson ?? []).includes(etapa)) {
+        const json = etapa === "calibracao" ? (cenario.calibracao ?? FIXTURE) : (cenario.resultado ?? RESULTADO);
+        arquivos.set(String(valorDe(argumentos, "-o")), structuredClone(json));
+      }
+      return cenario.codigoDoPromptfoo?.[etapa] ?? 0;
+    },
+    lerJson: async (caminho) => {
+      if (!arquivos.has(caminho)) {
+        throw new Error(`ENOENT: no such file or directory, open '${caminho}'`);
+      }
+      return arquivos.get(caminho);
+    },
+    escrever: (texto) => saida.push(texto),
+    avisar: (texto) => avisos.push(texto),
+    agora: () => AGORA,
+  });
+
+  return { codigo, saida: saida.join("\n"), avisos: avisos.join("\n"), promptfoo, comandos };
+}
+
+function configs(rodada: Rodada): (string | undefined)[] {
+  return rodada.promptfoo.map((chamada) => valorDe(chamada.argumentos, "-c"));
+}
+
+// Variáveis de ambiente mudadas por um teste, devolvidas no fim dele, mesmo quando ele falha.
+const originais = new Map<string, string | undefined>();
+
+function mudarAmbiente(mudancas: Record<string, string | undefined>): void {
+  for (const [nome, valor] of Object.entries(mudancas)) {
+    if (!originais.has(nome)) {
+      originais.set(nome, process.env[nome]);
+    }
+    if (valor === undefined) {
+      delete process.env[nome];
+    } else {
+      process.env[nome] = valor;
+    }
+  }
+}
+
+afterEach(() => {
+  for (const [nome, valor] of originais) {
+    if (valor === undefined) {
+      delete process.env[nome];
+    } else {
+      process.env[nome] = valor;
+    }
+  }
+  originais.clear();
+});
+
+describe("fluxo da rodada (rodarEvals)", () => {
+  test("CA-18: com a calibração errada (CAL-03 invertido), sai com 2, o texto tem INCONCLUSIVA, o CAL-03, o esperado, o obtido e o motivo do juiz, e só o calibracao.yaml é chamado", async () => {
+    const motivo = "A resposta diz que nada foi encontrado no CEIS e no CNEP, e a nota ao avaliador confirma o critério.";
+
+    const rodada = await rodar({ calibracao: comVeredito("CAL-03", true, motivo) });
+
+    expect(rodada.codigo).toBe(2);
+    expect(rodada.saida).toContain("INCONCLUSIVA");
+    expect(rodada.saida).toContain("CAL-03 (critério do IDO-01): esperado reprova, obtido aprova");
+    expect(rodada.saida).toContain(`Motivo do juiz: ${motivo}`);
+    expect(rodada.saida).toContain(`Resultado completo da calibração: ${ARQUIVO_DA_CALIBRACAO}`);
+    expect(configs(rodada)).toEqual([CONFIG_DA_CALIBRACAO]);
+  });
+
+  test("CA-18: com a calibração certa, o promptfooconfig.yaml também é chamado, e o relatório traz 9 de 9", async () => {
+    const rodada = await rodar({ argv: ["--repeticoes", "1"] });
+
+    expect(configs(rodada)).toEqual([CONFIG_DA_CALIBRACAO, CONFIG_DOS_CASOS]);
+    expect(rodada.saida).toContain("9 de 9");
+  });
+
+  test("com a calibração certa e a fixture do resultado, sai com 1, porque o IDO-02 reprovou, e o relatório traz a linha da calibração", async () => {
+    const rodada = await rodar({ argv: ["--repeticoes", "1"] });
+    const linhas = rodada.saida.split("\n");
+
+    expect(rodada.codigo).toBe(1);
+    expect(linhas[0]).toBe("Evals do mcp-empresas-br: REPROVADA");
+    expect(linhas).toContain("Calibração do juiz: 9 de 9 referências com o veredito esperado");
+    expect(rodada.saida).toContain("IDO-02, execução 1: reprovada");
+    expect(linhas.at(-1)).toBe(`Resultado completo: ${ARQUIVO_DOS_CASOS}`);
+    expect(`${rodada.saida}\n${rodada.avisos}`).not.toContain(EMAIL);
+  });
+
+  test("uma opção inválida sai com 3 e a mensagem de uso, sem chamar o executor nem o Promptfoo", async () => {
+    const rodada = await rodar({ argv: ["--repeticoes", "0"] });
+
+    expect(rodada.codigo).toBe(3);
+    expect(rodada.avisos).toContain(USO);
+    expect(rodada.saida).toBe("");
+    expect(rodada.comandos).toBe(0);
+    expect(rodada.promptfoo).toEqual([]);
+  });
+
+  test("um pré-requisito que falha sai com 3 e a mensagem dele, sem chamar o Promptfoo", async () => {
+    const rodada = await rodar({
+      preRequisitos: {
+        ...PRE_REQUISITOS_APROVADOS,
+        "claude auth status --json": executou(JSON.stringify({ loggedIn: false, authMethod: "none" }), 1),
+      },
+    });
+
+    expect(rodada.codigo).toBe(3);
+    expect(rodada.avisos).toContain(
+      "O Claude Code não está logado. Rode claude auth login com a conta da sua assinatura e rode de novo.",
+    );
+    expect(rodada.saida).toBe("");
+    expect(rodada.promptfoo).toEqual([]);
+  });
+
+  const FALHAS_DO_PROMPTFOO: [string, Cenario, Etapa[]][] = [
+    ["sai com código 1 na calibração", { codigoDoPromptfoo: { calibracao: 1 } }, ["calibracao"]],
+    ["sai com código 100 nos casos", { codigoDoPromptfoo: { casos: 100 } }, ["calibracao", "casos"]],
+    ["não grava o JSON da calibração", { semJson: ["calibracao"] }, ["calibracao"]],
+    ["não grava o JSON dos casos", { semJson: ["casos"] }, ["calibracao", "casos"]],
+    ["nem chega a rodar na calibração", { lancar: "calibracao" }, ["calibracao"]],
+    ["nem chega a rodar nos casos", { lancar: "casos" }, ["calibracao", "casos"]],
+  ];
+
+  test.each(FALHAS_DO_PROMPTFOO)("o Promptfoo que %s: sai com 3, sem relatório e com a mensagem no stderr", async (_falha, cenario, etapas) => {
+    const rodada = await rodar({ argv: ["--repeticoes", "1"], ...cenario });
+
+    expect(rodada.codigo).toBe(3);
+    expect(rodada.saida).toBe("");
+    expect(rodada.avisos).toContain("Promptfoo");
+    expect(rodada.avisos).toContain("a suíte não rodou");
+    expect(configs(rodada)).toEqual(etapas.map((etapa) => (etapa === "calibracao" ? CONFIG_DA_CALIBRACAO : CONFIG_DOS_CASOS)));
+  });
+
+  test("a calibração roda com --repeat 1 e os casos com o número pedido; as duas chamadas recebem o ambienteDoPromptfoo, sem ANTHROPIC_API_KEY e com PROMPTFOO_FAILED_TEST_EXIT_CODE=0", async () => {
+    mudarAmbiente({ ANTHROPIC_API_KEY: "chave-falsa" });
+
+    const rodada = await rodar({ argv: ["--repeticoes", "2", "--modelo", "opus"] });
+
+    expect(rodada.promptfoo.map((chamada) => chamada.argumentos)).toEqual([
+      argumentosDoPromptfoo({ config: CONFIG_DA_CALIBRACAO, repeticoes: 1, arquivo: ARQUIVO_DA_CALIBRACAO }),
+      argumentosDoPromptfoo({ config: CONFIG_DOS_CASOS, repeticoes: 2, arquivo: ARQUIVO_DOS_CASOS }),
+    ]);
+    expect(rodada.promptfoo).toHaveLength(2);
+    for (const { ambiente } of rodada.promptfoo) {
+      expect(ambiente).toEqual(ambienteDoPromptfoo(process.env, { modelo: "opus", bun: process.execPath }));
+      expect(ambiente).not.toHaveProperty("ANTHROPIC_API_KEY");
+      expect(ambiente.PROMPTFOO_FAILED_TEST_EXIT_CODE).toBe("0");
+    }
+  });
+
+  test("os arquivos são evals/resultados/<data-hora>-calibracao.json e evals/resultados/<data-hora>.json, com a data e a hora do agora", async () => {
+    const rodada = await rodar({ argv: ["--repeticoes", "1"] });
+
+    expect(rodada.promptfoo.map((chamada) => valorDe(chamada.argumentos, "-o"))).toEqual([
+      ARQUIVO_DA_CALIBRACAO,
+      ARQUIVO_DOS_CASOS,
+    ]);
   });
 });
