@@ -189,6 +189,8 @@ evals/
 │   ├── chamada.ts          monta comando, argumentos, ambiente e pasta das chamadas (CA-06, CA-07)
 │   ├── stream.ts           lê o stream-json: init, chamadas das tools, resposta e erros
 │   └── provedor.ts         provedor do Promptfoo, nos papéis avaliado e juiz
+├── ferramentas/
+│   └── neutralizar-fixtures.ts  troca por valores fictícios os dados da conta nas fixtures do stream
 ├── resultado/
 │   ├── calibracao.ts       JSON da calibração → acertos e erros do juiz
 │   ├── execucoes.ts        JSON do Promptfoo → execuções aprovadas, reprovadas e com erro
@@ -454,7 +456,7 @@ claude -p --model <modelo>
 
 Nas duas chamadas:
 - A pasta é uma nova de `mkdtemp(os.tmpdir())`, fora do projeto, apagada ao fim da chamada.
-- O ambiente é `semCredenciais(ambiente)` (decisão 6) mais `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` e `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.
+- O ambiente é `semCredenciais(ambiente)` (decisão 6) mais `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` e `PWD` com a pasta da chamada. O `PWD` herdado apontaria para a pasta de quem rodou os evals, e não para a da chamada.
 
 ## Ambiente (`evals/ambiente.ts`)
 
@@ -472,11 +474,14 @@ O provedor lê `EVALS_MODELO` e `EVALS_BUN`. Se faltar alguma, responde com erro
 ```ts
 lerStream(texto: string): {
   init?: { modelo: string; versao: string; tools: string[]; servidoresMcp: { nome: string; status: string }[];
-           plugins: string[]; apiKeySource: string }
+           plugins: string[]; apiKeySource: string }   // plugins: a origem de cada um, como cc-plugin-verbs@builtin
   chamadas: { tool: string; entrada: unknown }[]   // blocos tool_use das mensagens assistant, sem o prefixo mcp__evals__
   resultado?: { subtype: string; isError: boolean; texto?: string; erros?: string[]; apiErrorStatus?: number | null }
+  statusDoLimite?: string                          // o status do último rate_limit_event
 }
 ```
+
+Uma linha que não é JSON é ignorada, e um bloco `tool_use` repetido, com o mesmo `id`, conta uma vez.
 
 Guarda do `init` (decisão 5):
 
@@ -491,16 +496,18 @@ Resultado de cada chamada:
 
 | Situação | O provedor devolve | Conta como |
 |---|---|---|
+| `papel` ausente ou desconhecido na `config` | `error`, sem chamar o `claude`. Sem o papel, o juiz rodaria com as tools do avaliado, e a guarda o aceitaria. | erro |
+| Falta `EVALS_MODELO` ou `EVALS_BUN` | `error` com `rode os evals com bun run evals`, sem chamar o `claude` | erro |
 | `claude` não encontrado | `error`: "Claude Code não encontrado no PATH" | erro |
 | Tempo limite (avaliado 180 s, juiz 120 s) | `error`: "tempo limite de 180 s estourado". O processo é encerrado. | erro |
 | O stream termina sem `init` ou sem `result` | `error` com o código de saída e o fim do stderr | erro |
 | Guarda do `init` falhou | `error`: "isolamento violado: …", com o que apareceu a mais | erro |
 | `result.is_error`, ou `subtype` `error_during_execution` ou `error_max_budget_usd` (inclui cota esgotada e erro da API) | `error` com os `errors` ou o texto do resultado, e o `status` do `rate_limit_event`, quando houver | erro |
-| Avaliado com `subtype` `error_max_turns` | `output: ""`. `metadata`: `{ chamadas, modelo, versao, plugins, limiteDeTurnos: true }`, com as chamadas feitas até o limite, para as regras de chamada (como a `so-cnpjs-da-pergunta`) avaliarem também essa execução. O `output` vazio segue para as asserções. | reprovação, pela regra `terminou` |
+| Avaliado com `subtype` `error_max_turns` (que vem com `is_error: true`, por isso é conferido antes da linha acima) | `output: ""`. `metadata`: `{ chamadas, modelo, versao, plugins, limiteDeTurnos: true }`, com as chamadas feitas até o limite, para as regras de chamada (como a `so-cnpjs-da-pergunta`) avaliarem também essa execução. O `output` vazio segue para as asserções. | reprovação, pela regra `terminou` |
 | Juiz com `subtype` `error_max_turns` | `error` | erro (o Promptfoo marca `graderError`) |
 | Sucesso | `output`: `result.result`. `metadata`: `{ chamadas, modelo, versao, plugins, limiteDeTurnos: false }` | depende das asserções |
 
-O provedor usa só `node:child_process`, `node:fs/promises` e `node:os`, nenhuma API do Bun. Assim, ele roda no Node, dentro do Promptfoo, e no Bun, nos testes.
+O provedor usa só módulos `node:` (`child_process`, `fs/promises`, `os`, `path` e `url`), nenhuma API do Bun. Do Promptfoo, só os tipos, com `import type`. Assim, ele roda no Node, dentro do Promptfoo, e no Bun, nos testes.
 
 ## Resultado (`evals/resultado/`)
 
@@ -650,7 +657,14 @@ A seção "Como relatar uma vulnerabilidade" pede que a vulnerabilidade não sej
 
 Nenhum teste chama o Claude Code, o Promptfoo ou uma API real (EVAL-14 e restrições da spec). Onde um teste precisa de um `claude`, ele cria um falso: um script `#!/bin/sh` numa pasta temporária, que vai à frente do `PATH` só daquele teste. Esse script anota os argumentos e o ambiente recebidos e responde com uma fixture.
 
-As fixtures `claude-stream-*.jsonl` saem de execuções reais com os dados fictícios, gravadas na T3, sem o e-mail nem dados da conta. A fixture `promptfoo-resultado.json` sai da primeira rodada real da T7, com uma reprovação, um erro e um `graderError`. A `promptfoo-calibracao.json` sai da calibração dessa mesma rodada. Os vereditos errados e o `graderError` são cópias dela alteradas dentro do teste. Até a T7, a T4 e a T5 usam versões provisórias das duas, escritas à mão no mesmo formato e com as mesmas situações.
+As fixtures `claude-stream-*.jsonl` saem de execuções reais com os dados fictícios, gravadas na T3, sem o e-mail nem dados da conta. O `evals/ferramentas/neutralizar-fixtures.ts` troca por valores fictícios os seguintes dados:
+- o uso e o estado de cobrança da assinatura: os percentuais, os horários e os campos `overage…` do `rate_limit_event`, e o `credential_expires_at`;
+- os identificadores que a Anthropic liga à conta: sessão, requisição, mensagem, `tool_use` e assinatura do thinking;
+- as pastas pessoal e temporária do usuário.
+
+Os testes não dependem de nenhum desses valores. Do `rate_limit_event`, eles leem só o `status`, que não muda.
+
+A fixture `promptfoo-resultado.json` sai da primeira rodada real da T7, com uma reprovação, um erro e um `graderError`. A `promptfoo-calibracao.json` sai da calibração dessa mesma rodada. Os vereditos errados e o `graderError` são cópias dela alteradas dentro do teste. Até a T7, a T4 e a T5 usam versões provisórias das duas, escritas à mão no mesmo formato e com as mesmas situações.
 
 | CA | Arquivo | O que o teste verifica |
 |---|---|---|

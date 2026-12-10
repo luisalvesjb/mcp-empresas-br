@@ -20,7 +20,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 |---|---|---|---|---|
 | T1 | Servidor de evals e cenários | CA-01 a CA-05 | — | feita |
 | T2 | Casos e regras | CA-09 | T1 | feita |
-| T3 | Ambiente, chamada ao Claude Code, stream e provedor | CA-06, CA-07 | T1 | pendente |
+| T3 | Ambiente, chamada ao Claude Code, stream e provedor | CA-06, CA-07 | T1 | feita |
 | T4 | Resultado: execuções, decisão e relatório | CA-11 a CA-14 | T2, T3 | pendente |
 | T5 | Juiz, gerador dos testes e calibração | CA-18 | T4 | pendente |
 | T6 | Opções, pré-requisitos e comando | CA-08, CA-10, CA-15, CA-18 | T5 | pendente |
@@ -129,6 +129,7 @@ bun test test/evals-casos.test.ts && bun test && bunx tsc --noEmit
 
 **Arquivos:**
 - Cria `evals/ambiente.ts`, `evals/claude/chamada.ts`, `evals/claude/stream.ts`, `evals/claude/provedor.ts`, `test/evals-claude.test.ts`, `test/fixtures/claude-stream-avaliado.jsonl` e `test/fixtures/claude-stream-erro.jsonl`.
+- Cria `evals/ferramentas/neutralizar-fixtures.ts`, que troca por valores fictícios os dados da conta nas fixtures do stream (passo 3 da preparação).
 - Cria `evals/juiz.ts` só com o `SISTEMA_DO_JUIZ`, que o `montarChamadaJuiz` usa. O `RUBRICA_DO_JUIZ` e o `transform` entram na T5.
 - Muda o `package.json` e o `bun.lock`.
 
@@ -150,15 +151,35 @@ bun test test/evals-casos.test.ts && bun test && bunx tsc --noEmit
            --settings '{"disableAllHooks":true,"disableClaudeAiConnectors":true}' \
            --disable-slash-commands) > "$RAIZ/test/fixtures/$2"
    }
-   gravar 10 claude-stream-avaliado.jsonl && gravar 1 claude-stream-erro.jsonl && rm -rf "$PASTA"
+   gravar 10 claude-stream-avaliado.jsonl; gravar 1 claude-stream-erro.jsonl; rm -rf "$PASTA"
    ```
-3. Tirar das fixtures o caminho da pasta pessoal e conferir que não há e-mail nem dado da conta:
+   O `claude` sai com 1 no `error_max_turns`, por isso o `rm -rf` vem depois de `;`, e não de `&&`.
+3. Trocar por valores fictícios os dados da conta nas fixtures, com o script, e conferir o resultado:
    ```sh
-   sed -i '' "s|$HOME|/home/teste|g" test/fixtures/claude-stream-*.jsonl
+   bun evals/ferramentas/neutralizar-fixtures.ts
    grep -c "$HOME" test/fixtures/claude-stream-*.jsonl
    grep -cE '[[:alnum:]._%+-]+@[[:alnum:]-]+\.[[:alpha:]]{2,}' test/fixtures/claude-stream-*.jsonl
+   grep -ohE '"(utilization|resetsAt|overage[[:alpha:]]*|credential_expires_at|cwd|session_id)":[^,}]*' test/fixtures/claude-stream-*.jsonl | sort | uniq -c
+   grep -ohE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|(msg|req|toolu)_01[[:alnum:]]+|"signature":"[^"]*"' test/fixtures/claude-stream-*.jsonl \
+     | grep -vcE '^00000000-0000-4000-8000-|YXNzaW5hdHVyYSBmaWN0aWNpYQ=='
    ```
-   Os dois `grep` devem imprimir `:0` para cada arquivo. Se o segundo achar algo, confira o que casou e troque o que for da conta por um valor fictício.
+   O stream não traz id de conta nem de organização. Mesmo assim, o script troca por valores fictícios:
+   - o caminho da pasta pessoal e o da pasta temporária do usuário;
+   - o uso da assinatura e o estado de cobrança, no `rate_limit_event`;
+   - a validade da credencial;
+   - os identificadores que a Anthropic liga à conta.
+
+   O cabeçalho do script diz o que ele troca, por qual valor e por quê. O resto de cada linha não muda, e rodar o script de novo não muda nada.
+   - Os dois primeiros `grep` devem imprimir `:0` para cada arquivo. Se o do e-mail achar algo, confira o que casou e troque o que for da conta por um valor fictício.
+   - O terceiro deve listar só valores fictícios:
+     - `credential_expires_at` `"2030-01-01T00:00:00.000Z"`;
+     - `cwd` `"/private/var/folders/xx/ficticio/T/tmp.ficticio"`;
+     - `overageDisabledReason` e `overageStatus` `null`;
+     - `resetsAt` `2000000000` e `2000500000`;
+     - `session_id` começando por `00000000-0000-4000-8000-`;
+     - `utilization` `0.1` e `0.2`.
+   - O último deve imprimir `0`.
+   - Se o script parar com erro, ele não grava nada. Isso acontece quando uma linha não volta idêntica do JSON, ou quando o `rate_limit_event` traz uma janela ou um `rateLimitType` novo. Trate o caso no script e rode de novo.
 4. Conferir o conteúdo das fixtures:
    ```sh
    grep -c '"subtype":"init"' test/fixtures/claude-stream-avaliado.jsonl
