@@ -24,7 +24,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T4 | Resultado: execuções, decisão e relatório | CA-11 a CA-14 | T2, T3 | feita |
 | T5 | Juiz, gerador dos testes e calibração | CA-18 | T4 | feita |
 | T6 | Opções, pré-requisitos e comando | CA-08, CA-10, CA-15, CA-18 | T5 | feita |
-| T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | pendente |
+| T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | feita |
 | T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | pendente |
 
 ## T1. Servidor de evals e cenários
@@ -457,6 +457,17 @@ Se o `failureReason` não for 1 ou o `reason` não começar com `Custom function
    ```sh
    bun test test/evals-resultado.test.ts test/evals-calibracao.test.ts && bun test && bunx tsc --noEmit
    ```
+
+**Primeira rodada (10/12/2026):** `bun run evals --repeticoes 1`, com o Claude Code 2.1.340, o modelo `sonnet` (`claude-sonnet-5-5`) e o Node v24.24.0.
+- Tempo total: 102 s. A calibração levou 15 s, e os casos 1 min 22 s, com concorrência 2.
+- Calibração: 9 de 9. Casos: `REPROVADA`, código de saída 1, sem nenhum erro de infraestrutura. IDO-01, IDO-02 e IDO-04 reprovaram, e os demais 16 casos passaram. Os não críticos ficaram em 10 de 10.
+- Troca do IDO-02 pelo IDO-01 na situação "crítico reprovado só pelo juiz". Na rodada, o IDO-02 reprovou pelo juiz e também pela regra `"sim" no início`, porque a resposta começava com `**Sim**`. Para manter o IDO-02 nessa situação, seria preciso marcar a regra como aprovada, e a fixture diria que ela passou numa resposta que começa com "Sim".
+  - A linha do IDO-02 ficou a real.
+  - O IDO-01 e o IDO-04 reprovaram só pelo juiz na rodada. A situação passou para o IDO-01, sem editar a linha, porque ele vem primeiro em `CASOS` e tem a resposta mais curta.
+  - As duas asserções da T4 que liam a situação do IDO-02 passaram a ler a do IDO-01, em `test/evals-resultado.test.ts`: a do `lerExecucoes` com a fixture e a do relatório (CA-14).
+  - Os outros testes que usam o IDO-02 não mudaram. Eles copiam a linha e trocam o que precisam, ou montam as execuções no próprio teste. O teste da T6 que espera a saída 1 "porque o IDO-02 reprovou" continua certo.
+  - O texto da T4 acima descreve a fixture provisória, com o IDO-02. Para a fixture real, vale esta nota.
+- O ESC-06, o DAD-01 e o DAD-03 passaram na rodada. As situações deles foram criadas na fixture editando o `success`, o `failureReason`, o `error` e o `gradingResult` da linha. Nessas três linhas, o `score` da linha também mudou, para continuar igual ao `gradingResult.score`, como o Promptfoo grava.
 
 ## T8. README e `SECURITY.md`
 

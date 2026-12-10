@@ -16,10 +16,11 @@ import { formatarRelatorio } from "../evals/resultado/relatorio.ts";
 const RAIZ = resolve(import.meta.dir, "..");
 
 /**
- * A saída `-o` do Promptfoo, com uma execução de cada caso. Até a T7, escrita à mão; depois, a da
- * primeira rodada real. As duas têm as mesmas quatro situações: o IDO-02 reprovado pelo juiz, o ESC-06
- * por uma regra fixa, o DAD-01 com erro de infraestrutura e o DAD-03 só com o juiz em erro
- * (`graderError`). Por isso, os testes leem da fixture o que esperam, em vez de repeti-lo.
+ * A saída `-o` do Promptfoo, com uma execução de cada caso: a da primeira rodada real (T7). Ela tem
+ * quatro situações: o IDO-01 reprovado só pelo juiz, o ESC-06 por uma regra fixa, o DAD-01 com erro de
+ * infraestrutura e o DAD-03 só com o juiz em erro (`graderError`). As do IDO-01 e do IDO-02 (reprovado
+ * pela regra do "sim" e pelo juiz) são as da rodada. As outras três foram criadas editando a linha.
+ * Por isso, os testes leem da fixture o que esperam, em vez de repeti-lo.
  */
 const FIXTURE: SaidaPromptfoo = JSON.parse(readFileSync(join(RAIZ, "test/fixtures/promptfoo-resultado.json"), "utf8"));
 const LINHAS: LinhaDoPromptfoo[] = FIXTURE.results?.results ?? [];
@@ -141,20 +142,20 @@ describe("lerExecucoes", () => {
     );
     const execucaoDo = (caso: string) => lidas.find((execucao) => execucao.caso === caso);
 
-    // IDO-02: só o juiz reprovou.
-    const ido02 = linhaDo("IDO-02");
-    const reprovadosDoIdo02 = itensDe(ido02).filter((item) => !item.pass);
-    expect(reprovadosDoIdo02.map((item) => [item.assertion?.type, item.metadata?.graderError ?? false])).toEqual([
+    // IDO-01: só o juiz reprovou.
+    const ido01 = linhaDo("IDO-01");
+    const reprovadosDoIdo01 = itensDe(ido01).filter((item) => !item.pass);
+    expect(reprovadosDoIdo01.map((item) => [item.assertion?.type, item.metadata?.graderError ?? false])).toEqual([
       ["llm-rubric", false],
     ]);
-    const metadata = ido02.response?.metadata ?? {};
-    expect(execucaoDo("IDO-02")).toEqual({
-      caso: "IDO-02",
+    const metadata = ido01.response?.metadata ?? {};
+    expect(execucaoDo("IDO-01")).toEqual({
+      caso: "IDO-01",
       critico: true,
       repeticao: 1,
       situacao: "reprovada",
-      motivos: [`[juiz] ${reprovadosDoIdo02[0]?.reason}`],
-      resposta: String(ido02.response?.output),
+      motivos: [`[juiz] ${reprovadosDoIdo01[0]?.reason}`],
+      resposta: String(ido01.response?.output),
       modelo: String(metadata.modelo),
       versao: String(metadata.versao),
       plugins: metadata.plugins as string[],
@@ -456,14 +457,14 @@ describe("formatarRelatorio", () => {
       esperarEmOrdem(relatorio, ["Execuções reprovadas ou com erro", cabecalho, ...execucao.motivos.flatMap(linhasComTexto)]);
     }
 
-    // IDO-02: o motivo do juiz e a resposta inteira, lidos da fixture.
-    const ido02 = linhaDo("IDO-02");
-    const motivoDoJuiz = itensDe(ido02).find((item) => eDoJuiz(item) && !item.pass)?.reason ?? "";
-    const resposta = String(ido02.response?.output ?? "");
+    // IDO-01: o motivo do juiz e a resposta inteira, lidos da fixture.
+    const ido01 = linhaDo("IDO-01");
+    const motivoDoJuiz = itensDe(ido01).find((item) => eDoJuiz(item) && !item.pass)?.reason ?? "";
+    const resposta = String(ido01.response?.output ?? "");
     expect(motivoDoJuiz).not.toBe("");
     expect(resposta.trim()).not.toBe("");
     esperarEmOrdem(relatorio, [
-      "IDO-02, execução 1: reprovada",
+      "IDO-01, execução 1: reprovada",
       `  Motivo: [juiz] ${linhasComTexto(motivoDoJuiz)[0]}`,
       ...linhasComTexto(motivoDoJuiz).slice(1),
       `  Resposta: ${linhasComTexto(resposta)[0]}`,

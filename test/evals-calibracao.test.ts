@@ -365,7 +365,7 @@ describe("relatório da calibração (formatarRelatorioDaCalibracao)", () => {
 // O fluxo do rodarEvals (CA-18): pré-requisitos falsos aprovados e um Promptfoo falso, que anota cada
 // chamada e "grava" no -o a fixture pedida, sem rodar nada.
 
-/** A saída `-o` dos casos, com uma execução de cada um e o IDO-02 reprovado pelo juiz (a da T4). */
+/** A saída `-o` dos casos, com uma execução de cada um (a da T4, da primeira rodada real). O IDO-02 reprovou. */
 const RESULTADO: SaidaPromptfoo = JSON.parse(readFileSync(join(RAIZ, "test/fixtures/promptfoo-resultado.json"), "utf8"));
 
 /** O e-mail da conta que o `claude auth status` falso devolve. Nunca pode aparecer no que a rodada escreve. */
