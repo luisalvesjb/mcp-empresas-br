@@ -25,7 +25,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T5 | Juiz, gerador dos testes e calibração | CA-18 | T4 | feita |
 | T6 | Opções, pré-requisitos e comando | CA-08, CA-10, CA-15, CA-18 | T5 | feita |
 | T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | feita |
-| T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | pendente |
+| T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | feita |
 
 ## T1. Servidor de evals e cenários
 
@@ -511,6 +511,15 @@ bun test test/documentacao.test.ts && bun test && bunx tsc --noEmit
 ```
 
 **Passo manual do dono**, fora da prova: ativar o relato privado de vulnerabilidades no GitHub (Settings → Security and quality → Advanced Security → Private vulnerability reporting) antes de o `SECURITY.md` chegar à branch principal. O `gh` não está instalado nesta máquina, então isso não é conferido por comando.
+
+**Feita (10/12/2026).** Além do previsto:
+- O vermelho saiu de um `SECURITY.md` vazio, criado antes dos testes, para eles falharem na asserção, e não na leitura do arquivo.
+- Os títulos das seções de risco são comparados com os da lista da OWASP (`toEqual`), e não só os números `LLM01:2026` a `LLM10:2026`.
+- Os códigos de saída do README são conferidos com o código: cada linha da tabela casa com o `codigoDeSaida` de cada resultado e com o `NAO_RODOU`.
+- Um teste a mais confere que todo link relativo do README e do `SECURITY.md` aponta para um arquivo que existe.
+- O tempo de uma rodada com 3 repetições, no README, é uma estimativa feita a partir da rodada da T7 (só a parte dos casos cresce com as repetições). Ela não foi medida.
+- Na seção "Desenvolvimento" do README, a frase "nenhum teste lê `process.env`" deixou de valer com os testes dos evals e foi corrigida.
+- A pedido do dono, o estado em 10/12/2026 entrou na seção LLM07 do `SECURITY.md` e na seção "Evals" do README: a primeira rodada real reprovou o IDO-01, o IDO-02 e o IDO-04, e a correção dos textos das tools é a próxima feature.
 
 ## Cobertura dos critérios de aceite
 
