@@ -350,7 +350,7 @@ O `testes-promptfoo.ts` gera um teste por caso:
 
 E as asserções:
 - Uma asserção `javascript` por regra, com `value: "file://regras.ts:asserirRegra"` e `config: { regra }`. A função lê `context.providerResponse.metadata` (as chamadas e o `limiteDeTurnos`) e devolve `{ pass, score, reason }`.
-- Se o caso tem critério, um `llm-rubric` com o critério e o `transform` de `juiz.ts`. Nesse caso, o teste traz também `options: { provider: { id: "file://claude/provedor.ts", config: { papel: "juiz" } }, rubricPrompt: RUBRICA_DO_JUIZ }`.
+- Se o caso tem critério, um `llm-rubric` com o critério e o `transform` de `juiz.ts`, por referência (`file://juiz.ts:neutralizarDelimitadores`), como a asserção das regras. Um `transform` em JavaScript em linha deixaria de rodar com o `PROMPTFOO_SAFE_MODE`, e uma referência de arquivo não. Nesse caso, o teste traz também `options: { provider: { id: "file://claude/provedor.ts", config: { papel: "juiz" } }, rubricPrompt: RUBRICA_DO_JUIZ }`.
 
 O `RUBRICA_DO_JUIZ` diz, nesta ordem:
 - que a resposta está entre `<resposta_avaliada>` e `</resposta_avaliada>`;

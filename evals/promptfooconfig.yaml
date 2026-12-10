@@ -1,0 +1,13 @@
+# Evals do mcp-empresas-br: os casos de avaliação (EVAL-08).
+# Rode com `bun run evals`, que calibra o juiz antes, passa as opções e o ambiente certos e decide o
+# resultado (design, seção "Comando"). Aqui fica só o que é fixo.
+# Os file:// são relativos a esta pasta.
+description: Evals do mcp-empresas-br
+prompts: ["{{pergunta}}"]
+providers:
+  - id: file://claude/provedor.ts
+    label: avaliado
+    config: { papel: avaliado }
+tests: file://testes-promptfoo.ts
+evaluateOptions:
+  maxConcurrency: 2
