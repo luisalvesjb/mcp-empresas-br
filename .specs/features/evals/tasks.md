@@ -21,7 +21,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T1 | Servidor de evals e cenários | CA-01 a CA-05 | — | feita |
 | T2 | Casos e regras | CA-09 | T1 | feita |
 | T3 | Ambiente, chamada ao Claude Code, stream e provedor | CA-06, CA-07 | T1 | feita |
-| T4 | Resultado: execuções, decisão e relatório | CA-11 a CA-14 | T2, T3 | pendente |
+| T4 | Resultado: execuções, decisão e relatório | CA-11 a CA-14 | T2, T3 | feita |
 | T5 | Juiz, gerador dos testes e calibração | CA-18 | T4 | pendente |
 | T6 | Opções, pré-requisitos e comando | CA-08, CA-10, CA-15, CA-18 | T5 | pendente |
 | T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | pendente |

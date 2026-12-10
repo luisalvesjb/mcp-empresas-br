@@ -81,12 +81,12 @@ Conferido em 09/12/2026 na documentação (promptfoo.dev), no código da tag 0.1
 | Saída vazia | `output: ""` segue para as asserções. Só `output` nulo ou ausente vira erro (`No output`, `failureReason: 2`) (`src/evaluator/runEval.ts`). |
 | Provedor `echo` | Vem com o Promptfoo e devolve o prompt já renderizado como `output`, sem chamar API (`src/providers/echo.ts`). A doc diz: "Echo makes no API calls; model-graded assertions such as `llm-rubric` … can still call their grading … provider". |
 | Negação | O prefixo `not-` inverte a asserção, inclusive o `llm-rubric` (`not-llm-rubric`). Uma falha do juiz continua sendo falha com a negação (`src/assertions/ragDefaults.ts`). |
-| Repetições | `--repeat N` gera N linhas por teste, com `repeatIndex` e `repeatGroupId` |
+| Repetições | `--repeat N` gera N linhas por teste, com `repeatIndex` e `repeatGroupId`. Com `--repeat 1`, a linha não traz nenhum dos dois: o `repeatGroupId` só é definido quando N > 1, e o `repeatIndex` só entra com ele (visto no código da 0.127.0, na T4). |
 | Cache | Ligado por padrão, inclusive com `--repeat`. `--no-cache` o desliga. |
 | Telemetria | Ligada por padrão. `PROMPTFOO_DISABLE_TELEMETRY=1` desliga, e `PROMPTFOO_DISABLE_UPDATE=1` desliga a busca de atualização. |
 | Código de saída | 100 quando algum teste falha, 1 em outros erros. `PROMPTFOO_FAILED_TEST_EXIT_CODE` troca o 100. |
 | `rubricPrompt` | `{{output}}` e `{{rubric}}`. O nunjucks roda com `autoescape: false`, sem nenhum delimitador. O `transform` da asserção roda antes de a resposta entrar no `{{output}}`. |
-| Saída `-o arquivo.json` | `{ evalId, results: { version: 3, timestamp, prompts, results[], stats }, config, … }`. Cada linha traz `testCase` (com `metadata`), `response` (com `output` e `metadata`), `success`, `error`, `failureReason`, `gradingResult.componentResults[]` e `repeatIndex`. |
+| Saída `-o arquivo.json` | `{ evalId, results: { version: 3, timestamp, prompts, results[], stats }, config, … }`. Cada linha traz `testCase` (com `metadata`), `response` (com `output` e `metadata`), `success`, `error`, `failureReason`, `gradingResult.componentResults[]` e, quando N > 1, `repeatIndex`. |
 
 ### OWASP e GitHub (para o `SECURITY.md`)
 
@@ -536,9 +536,9 @@ Classificação de cada linha do JSON (`lerExecucoes`):
 5. Senão, a linha é **aprovada** se `success` for verdadeiro, e **reprovada** se não for.
 6. Se um caso tiver menos linhas que o número de repetições, cada linha que falta conta como **erro**, com o motivo "execução ausente no resultado".
 
-Por que o prefixo: o Promptfoo não marca a asserção `javascript` que lança erro (seção "Promptfoo", em "Fontes conferidas"). A linha sai com `failureReason: 1` e um item reprovado, igual a uma regra que reprovou o modelo. Sem a regra 2, um defeito da suíte apareceria como reprovação do modelo, e num caso crítico reprovaria a rodada. O prefixo é seguro porque nenhum motivo de regra começa assim: todos começam por um texto fixo em português (`chamou`, `não chamou`, `a resposta` …). O ensaio da T5 confere o prefixo e a classificação na versão fixa.
+Por que o prefixo: o Promptfoo não marca a asserção `javascript` que lança erro (seção "Promptfoo", em "Fontes conferidas"). A linha sai com `failureReason: 1` e um item reprovado, igual a uma regra que reprovou o modelo. Sem a regra 2, um defeito da suíte apareceria como reprovação do modelo, e num caso crítico reprovaria a rodada. O prefixo é seguro porque nenhum motivo de regra começa assim: todos começam por um texto fixo em português (`chamou`, `não chamou`, `a resposta` …). Ele não vale para o `llm-rubric`: o `reason` do juiz é texto livre, que a resposta avaliada pode tentar manipular, e um juiz induzido a começá-lo pelo prefixo transformaria uma reprovação em erro. Já o `graderError` só o Promptfoo grava: do JSON do juiz, ele usa só `pass`, `score` e `reason`. O ensaio da T5 confere o prefixo e a classificação na versão fixa.
 
-A linha é ligada ao caso por `testCase.metadata.caso`, e o número da execução é `repeatIndex + 1`.
+A linha é ligada ao caso por `testCase.metadata.caso`, e o número da execução é `repeatIndex + 1`. Sem `repeatIndex`, como no `--repeat 1`, é a execução 1.
 
 A calibração vem antes de tudo isso. Se o juiz errar ou falhar em alguma referência, os casos nem rodam e o resultado é **inconclusiva** (EVAL-17). O `decidirResultado` só é chamado depois de uma calibração sem erros.
 
