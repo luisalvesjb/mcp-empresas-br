@@ -16,8 +16,9 @@ export interface ProvedorDoJuiz {
 /**
  * O juiz: o mesmo provider e o mesmo modelo do avaliado, sem `config.mcp` (design, decisão 5). Com o
  * `showThinking: false`, o raciocínio do juiz não entra na saída que o `llm-rubric` lê como o JSON do
- * veredito (decisão 3). A chave vem da `ANTHROPIC_API_KEY`: o provider não define `apiKey` nem
- * `apiKeyRequired`. O ID do modelo se repete no `promptfooconfig.yaml`, que não importa TypeScript.
+ * veredito (decisão 3). A chave vem só da `ANTHROPIC_API_KEY`: o provider não define a chave nem
+ * desliga a exigência dela (CA-07). O ID do modelo se repete no `promptfooconfig.yaml`, que não importa
+ * TypeScript.
  */
 export const PROVEDOR_DO_JUIZ: ProvedorDoJuiz = {
   id: "anthropic:messages:claude-sonnet-5-5",

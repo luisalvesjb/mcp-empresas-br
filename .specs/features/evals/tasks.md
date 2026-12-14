@@ -29,7 +29,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T9 | Remoção do Claude Code e da decisão própria | — | T8 | feita |
 | T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | feita |
 | T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | feita |
-| T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | pendente |
+| T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | feita |
 | T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | pendente |
 | T14 | README e `SECURITY.md` | CA-16, CA-17 | T13 | pendente |
 
@@ -804,6 +804,20 @@ grep -n "claude/provedor" evals/*.ts evals/calibracao.yaml
    env PATH="$D:/usr/bin:/bin" sh -c 'command -v claude || echo sem claude'
    ANTHROPIC_API_KEY= env PATH="$D:/usr/bin:/bin" bun test
    ```
+
+**Feita (14/12/2026).** Além do previsto:
+- No `juiz.ts`, o comentário do `PROVEDOR_DO_JUIZ` citava `apiKey` e `apiKeyRequired` pelo nome, e o teste do CA-07 lê o texto dos arquivos. Agora ele diz que o provider não define a chave nem desliga a exigência dela.
+- No vermelho, 11 testes falharam na asserção. Dois já passavam, porque protegem um estado que já existia: "o provider não define tools, e o prompt é só a pergunta do caso" e "o `.env` é ignorado pelo git".
+- Os testes conferem também:
+  - que o `config.mcp` não tem `servers` e que o `server` só tem `name`, `command`, `args` e `env`;
+  - que o `listTools` do servidor de evals dá exatamente `consultar_cnpj` e `consultar_sancoes`;
+  - que nenhum comando do script tem `;`, `|` ou `&` solto, porque com um `;` ou um `||` os casos rodariam depois de a calibração reprovar;
+  - que o `PROVEDOR_DO_JUIZ` tem `showThinking: false` e que os testes com juiz são 21 (12 casos e 9 referências).
+- No Bun 1.4.5, o `bun run <script>` não passa o `.env` ao script, ao contrário do `bun -e`. Quem lê a chave no `bun run evals` é só o Promptfoo, que, sem `--env-file` nem `DOTENV_OVERRIDE`, não sobrescreve uma variável que já existe, mesmo vazia. Conferido com um `.env` de mentira numa pasta temporária, e anotado no design (seção "Comando").
+- Ensaio 2a, pelo `bun run evals`: `saida: 100`, com `Anthropic API key is not set` nas 9 referências, um único `Running 9 test cases` e o resumo `9 errors`. A tabela do terminal não mostra o ID das linhas, só as variáveis (`resposta` e `pergunta`) e a saída. Por isso, "nenhuma linha de caso" foi conferido pela falta de IDs de caso na saída e pela única avaliação, de 9 testes. A rodada ficou no banco local do Promptfoo, como qualquer rodada do `bun run evals`. A conferência linha por linha deu as 9 referências com `false` e `failureReason` 2, inclusive as 5 com `reprova`, e a última linha `9 5 true`. O design (seção "Comando") agora traz o código e a mensagem.
+- Ensaio 2b: o Promptfoo parou antes das linhas, por uma checagem prévia da chave (`checkProviderApiKeys`, no `doEval`). A saída foi `✗ Missing ANTHROPIC_API_KEY (avaliado (anthropic:messages:claude-sonnet-5-5))`, com `saida: 1`, e o arquivo não foi gravado. A checagem só olha os providers da config, não o juiz, e por isso a calibração chega às linhas. Para provar a subida do servidor já aqui, sem esperar a T13, rodei o mesmo comando com `ANTHROPIC_API_KEY=falsa-de-ensaio` e a mesma URL local fechada, também sem custo. O resultado foi `saida: 100` e `19 true`, com o erro `API call error: Connection error.`, a linha de início do servidor de evals na saída e nenhum `Failed to connect to MCP server`. O log de depuração do Promptfoo mostra `toolCount: 2` nos 19 pedidos.
+- Ensaio 2c: `saida falha: 100` e `saida passa: 0`. Ensaio 2d: `um` e `dois --repeat 1`, então a decisão 11 vale como está.
+- Prova 3: `sem claude`, e o `bun test` deu `276 pass` e `0 fail`.
 
 ## T13. Primeira rodada pela API
 

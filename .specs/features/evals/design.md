@@ -430,7 +430,7 @@ interface Referencia {
 
 ## Comando (`package.json`)
 
-O script `evals` é o da decisão 11. Ele roda a partir da pasta do projeto, e o Promptfoo carrega o `.env` dela, com a `ANTHROPIC_API_KEY`.
+O script `evals` é o da decisão 11. Ele roda a partir da pasta do projeto, e o Promptfoo carrega o `.env` dela, com a `ANTHROPIC_API_KEY`. O `bun run` (1.4.5) não passa o `.env` ao script: quem o lê é só o Promptfoo (conferido na T12).
 
 | Situação | Código de saída |
 |---|---|
@@ -446,7 +446,12 @@ Como ler o resultado:
 - A tabela do terminal mostra até 25 linhas.
 - `bunx promptfoo view` abre a rodada no navegador: a resposta de cada execução, o `reason` de cada asserção (o motivo da regra ou do juiz) e o `metadata.toolCalls`.
 
-Sem a `ANTHROPIC_API_KEY`, o juiz da calibração não consegue avaliar (`Anthropic API key is not set`). A calibração sai com código diferente de 0, e os casos não rodam (EVAL-03). Nenhuma chamada sai sem a chave. O código de saída exato depende de o Promptfoo parar antes de avaliar ou reprovar cada referência, e a T12 confere qual código e qual mensagem aparecem.
+Sem a `ANTHROPIC_API_KEY`, o juiz da calibração não consegue avaliar (EVAL-03). Conferido na T12, em 14/12/2026:
+- Cada uma das 9 referências sai com erro (`failureReason` 2) e a mensagem `Anthropic API key is not set`, inclusive as que usam o `not-llm-rubric`.
+- O resumo mostra `9 errors`, a calibração sai com 100, e os casos não rodam.
+- Nenhuma chamada sai sem a chave.
+
+Rodada direto, sem a calibração, a config dos casos nem chega às linhas. Antes delas, o Promptfoo confere a chave dos providers da config (`checkProviderApiKeys`, no `doEval`), mostra `Missing ANTHROPIC_API_KEY (avaliado (anthropic:messages:claude-sonnet-5-5))` e sai com 1. Essa checagem não olha o juiz, que vem no `options.provider` de cada teste. Por isso a calibração, com o `echo`, chega às linhas.
 
 ## README e `SECURITY.md`
 
