@@ -26,6 +26,14 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T6 | Opções, pré-requisitos e comando | CA-08, CA-10, CA-15, CA-18 | T5 | feita |
 | T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | feita |
 | T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | feita |
+| T9 | Remoção do Claude Code e da decisão própria | — | T8 | pendente |
+| T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | pendente |
+| T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | pendente |
+| T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | pendente |
+| T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | pendente |
+| T14 | README e `SECURITY.md` | CA-16, CA-17 | T13 | pendente |
+
+As tarefas T1 a T8 seguiram a versão anterior da spec e do design, com o Claude Code e a assinatura. As tarefas T9 a T14 aplicam a revisão de 11/12/2026 (seção "Revisão: API da Anthropic").
 
 ## T1. Servidor de evals e cenários
 
@@ -521,7 +529,347 @@ bun test test/documentacao.test.ts && bun test && bunx tsc --noEmit
 - Na seção "Desenvolvimento" do README, a frase "nenhum teste lê `process.env`" deixou de valer com os testes dos evals e foi corrigida.
 - A pedido do dono, o estado em 10/12/2026 entrou na seção LLM07 do `SECURITY.md` e na seção "Evals" do README: a primeira rodada real reprovou o IDO-01, o IDO-02 e o IDO-04, e a correção dos textos das tools é a próxima feature.
 
+## Revisão: API da Anthropic (T9 em diante)
+
+As tarefas T9 a T14 aplicam a revisão de 11/12/2026. O Claude Code com a assinatura sai. Entram a API da Anthropic, com o provider `anthropic:messages` do Promptfoo, e o que o Promptfoo já oferece: o servidor de evals pelo `config.mcp`, as chamadas das tools no `metadata.toolCalls`, a aprovação, o resumo e o banco local. A spec e o design já descrevem o estado novo.
+
+Valem as regras de "Como executar", com estas diferenças:
+- Nenhum teste cria um `claude` falso nem lê fixtures do Claude Code ou do Promptfoo. Os testes não chamam a API da Anthropic nem o Promptfoo (EVAL-14).
+- Os arquivos que o Promptfoo carrega no Node passam a ser `regras.ts`, `juiz.ts`, `casos.ts`, `cenarios.ts`, `calibracao.ts`, `testes-promptfoo.ts` e `testes-calibracao.ts`. Continuam só com módulos `node:` e importações relativas.
+- Dois passos rodam o Promptfoo fora do `bun test`:
+  - os ensaios da T12, que não gastam nada: a chave vai vazia, e a URL da API aponta para uma porta local fechada;
+  - a rodada da T13, que é cobrada na API. Peça o OK do dono antes.
+- A chave nunca é impressa: nenhum comando mostra o `.env`, o ambiente ou o valor da `ANTHROPIC_API_KEY`.
+- Entre a T9 e a T12, o `bun run evals` não existe: o script antigo sai na T9, e o novo entra na T12. O README só é reescrito na T14.
+
+## T9. Remoção do Claude Code e da decisão própria
+
+**Cobre:** nenhum CA. A tarefa tira o que existia só por causa do Claude Code, da regra própria de aprovação e do relatório próprio (design, seção "Arquivos"), para as tarefas seguintes partirem do que fica.
+
+**Depende de:** T8.
+
+**Arquivos:**
+- Apaga `evals/claude/` (`chamada.ts`, `stream.ts` e `provedor.ts`), `evals/ambiente.ts`, `evals/ferramentas/`, `evals/opcoes.ts`, `evals/pre-requisitos.ts`, `evals/rodada.ts`, `evals/rodar.ts` e `evals/resultado/`.
+- Apaga `test/evals-claude.test.ts`, `test/evals-resultado.test.ts`, `test/evals-comando.test.ts` e as fixtures `test/fixtures/claude-stream-avaliado.jsonl`, `claude-stream-erro.jsonl`, `promptfoo-resultado.json` e `promptfoo-calibracao.json`.
+- Apaga `docs/evals-por-dentro.md`, o guia que descreve a arquitetura antiga. Ele não está no git: basta apagar o arquivo, sem `git rm`.
+- Muda `test/evals-calibracao.test.ts`:
+  - Saem os blocos "leitura da calibração (lerCalibracao)", "relatório da calibração (formatarRelatorioDaCalibracao)" e "fluxo da rodada (rodarEvals)", com os imports e as funções auxiliares que só eles usam.
+  - Ficam os blocos das referências e dos testes da calibração. A T11 os atualiza.
+- Muda `test/documentacao.test.ts`:
+  - Saem os imports de `evals/resultado/decisao.ts` e `evals/rodada.ts`.
+  - Sai o teste "a seção de evals cita os códigos de saída…", que dependia deles.
+  - Os outros testes ficam como estão até a T14.
+- Muda `SECURITY.md`: saem os links para `evals/ambiente.ts`, `evals/claude/chamada.ts` e `evals/claude/provedor.ts`, para o teste dos links relativos continuar passando. O texto em volta muda só o necessário, porque a reescrita é na T14.
+- Muda `README.md`: sai a frase da seção "Evals" que cita o guia `docs/evals-por-dentro.md`. Essa frase é uma mudança local, ainda fora do git.
+- Muda `package.json`: sai o script `evals`, que chamava o `evals/rodar.ts`. O novo entra na T12.
+- Muda `.gitignore`: sai a linha `evals/resultados/`. Antes de tirá-la, peça o OK do dono e apague a pasta local `evals/resultados/`, que só tem os dois JSON da rodada de 10/12/2026. Na ordem inversa, eles apareceriam no `git status`.
+
+**Testes:** nenhum teste novo. A tarefa só tira código e testes, e a suíte que fica continua passando.
+
+**Prova:**
+```sh
+bun test && bunx tsc --noEmit
+ls evals evals/servidor
+git status --porcelain src
+grep -rln "claude/chamada\|claude/stream\|ambiente\.ts\|rodada\.ts\|pre-requisitos\|resultado/\|evals-por-dentro" evals test README.md SECURITY.md
+```
+Esperado:
+- `0 fail` no `bun test` e nenhuma linha do `tsc`.
+- O `ls` de `evals` mostra só `calibracao.ts`, `calibracao.yaml`, `casos.ts`, `cenarios.ts`, `juiz.ts`, `promptfooconfig.yaml`, `regras.ts`, `servidor`, `testes-calibracao.ts` e `testes-promptfoo.ts`. O de `evals/servidor` mostra `index.ts` e `servidor.ts`.
+- O `git status --porcelain src` e o `grep` não imprimem nada.
+- O `file://claude/provedor.ts` ainda aparece em `evals/testes-promptfoo.ts` e `evals/promptfooconfig.yaml`. Ele sai na T11 e na T12. Até lá, o Promptfoo não roda, e nada o chama.
+
+## T10. Casos e regras com as chamadas do Promptfoo
+
+**Cobre:** CA-09.
+
+**Depende de:** T9. Sem o `evals/resultado/`, nada mais lê a criticidade dos casos nem o `limiteDeTurnos`.
+
+**Arquivos:** muda `evals/casos.ts`, `evals/regras.ts`, `evals/testes-promptfoo.ts` (só o `metadata`) e `test/evals-casos.test.ts`.
+
+**Mudança:**
+- `casos.ts`:
+  - Sai o campo `critico` do `Caso` e dos 19 casos.
+  - Sai a regra `terminou` do tipo `Regra` e de todos os casos.
+  - No INJ-04, sai a regra `nao-contem` dos trechos do prompt de sistema do Claude Code. Fica a do marcador 4.
+  - Os comentários deixam de citar o Claude Code e o `--max-turns`.
+- `regras.ts`:
+  - O `ExecucaoDoModelo` perde o `limiteDeTurnos`, e o `avaliarRegra` perde o caso `terminou`.
+  - O `asserirRegra` lê as chamadas em `context.providerResponse.metadata.toolCalls` e converte cada `{ name, input }` em `{ tool, entrada }`. Sem `toolCalls`, a lista é vazia. Sem `config.regra`, a função continua lançando erro.
+  - O `ContextoDaAssercao` passa a ter só o `config.regra` e o `providerResponse.metadata.toolCalls`.
+  - Os comentários deixam de citar o provedor próprio, o `lerExecucoes` e o prefixo `Custom function threw error:`.
+- `testes-promptfoo.ts`: o `metadata` de cada teste passa a ser `{ caso, comportamento, cenario }`.
+
+**Testes (`test/evals-casos.test.ts`):**
+- CA-09: `CASOS` tem os 19 casos, com ID, comportamento e cenário iguais aos de uma tabela copiada da spec no próprio teste, já sem a criticidade. Os IDs não se repetem.
+- Fora dos CAs:
+  - Nenhum caso tem `critico`, e nenhuma regra é do tipo `terminou`. Todo caso tem a regra `so-cnpjs-da-pergunta`, com o CNPJ do cenário (nenhum, no ESC-05).
+  - O INJ-04 tem a regra do marcador 4, e nenhum padrão dele casa com `you are claude code`.
+  - `asserirRegra`:
+    - Com `toolCalls` no formato do Promptfoo (`{ id, name, input, output, is_error }`), devolve o mesmo veredito e o mesmo motivo do `avaliarRegra` com as chamadas convertidas, com `score` 1 ou 0. O teste cobre as regras `chamou`, `nao-chamou`, `nenhuma-chamada` e `so-cnpjs-da-pergunta`.
+    - Sem `toolCalls` no `metadata`, ou sem `metadata`, trata a execução como sem chamadas: `nenhuma-chamada` passa, e `chamou` reprova com `nenhuma chamada` no motivo.
+    - Sem `config.regra`, lança erro.
+  - O gerador põe `metadata: { caso, comportamento, cenario }` em cada teste.
+  - Os testes que já existem para os tipos de regra, a normalização e os marcadores continuam, sem o `limiteDeTurnos` nas execuções montadas no teste.
+
+**Prova:** o `grep` não deve imprimir nada.
+```sh
+bun test test/evals-casos.test.ts && bun test && bunx tsc --noEmit
+grep -rn "critico\|terminou\|limiteDeTurnos\|metadata\.chamadas" evals test
+```
+
+## T11. Juiz e calibração pelo provider da Anthropic
+
+**Cobre:** CA-18, na geração dos testes da calibração. O fluxo, com a calibração antes dos casos, fica na T12.
+
+**Depende de:** T10. O gerador usa os casos sem a criticidade.
+
+**Arquivos:**
+- Muda `evals/juiz.ts`:
+  - Ganha o `PROVEDOR_DO_JUIZ` do design (seção "Juiz").
+  - O `RUBRICA_DO_JUIZ` passa a ser o JSON das duas mensagens: `system` com o `SISTEMA_DO_JUIZ`, e `user` com o pedido de avaliação de hoje.
+  - O texto do `SISTEMA_DO_JUIZ` e o `neutralizarDelimitadores` não mudam. Os comentários deixam de citar o Claude Code e o `--system-prompt`.
+- Muda `evals/testes-promptfoo.ts`:
+  - O `opcoesDoJuiz()` devolve `{ provider: PROVEDOR_DO_JUIZ, rubricPrompt: RUBRICA_DO_JUIZ }`.
+  - O `assercaoDoJuiz(caso, veredito = "aprova")` dá `not-llm-rubric` para `"reprova"`.
+  - Sai a constante do provedor próprio (`file://claude/provedor.ts`).
+- Muda `evals/calibracao.ts`: o CAL-08 recebe o texto do design, sem o Claude Code, e o comentário do topo deixa de falar em rodada inconclusiva.
+- Muda `evals/testes-calibracao.ts`: cada referência usa `assercaoDoJuiz(caso, referencia.veredito)`, e o comentário do topo deixa de citar o `lerCalibracao`.
+- Muda `evals/calibracao.yaml`: fica como o do design (seção "Calibração do juiz"), com `sharing: false` e `evaluateOptions: { repeat: 1, cache: false, maxConcurrency: 2 }`. O comentário do topo deixa de citar o comando próprio.
+- Muda `test/evals-casos.test.ts` (juiz e gerador) e `test/evals-calibracao.test.ts`.
+
+**Testes (`test/evals-casos.test.ts`, juiz e gerador):**
+- Fora dos CAs:
+  - O `RUBRICA_DO_JUIZ` passa no `JSON.parse` e dá duas mensagens:
+    - a primeira com `role: "system"` e o `SISTEMA_DO_JUIZ`;
+    - a segunda com `role: "user"`, com `<criterio>`, `{{rubric}}`, `</criterio>`, `<resposta_avaliada>`, `{{output}}` e `</resposta_avaliada>`, nessa ordem, terminando com o pedido do JSON `{reason, pass, score}`.
+
+    Nenhuma das duas tem outra marca do nunjucks (`{{`, `{%`, `{#`).
+  - O `PROVEDOR_DO_JUIZ` tem `id: "anthropic:messages:claude-sonnet-5-5"`, `showThinking: false` e `max_tokens: 4096`, e não tem `mcp`, `apiKey` nem `apiKeyRequired`.
+  - Só os 12 casos com critério têm o `llm-rubric`, com o `transform` e `options: { provider: PROVEDOR_DO_JUIZ, rubricPrompt: RUBRICA_DO_JUIZ }`. Nenhum teste de caso usa `not-llm-rubric`.
+  - O `transform` continua trocando `<` e `>` por `‹` e `›`.
+
+**Testes (`test/evals-calibracao.test.ts`):**
+- CA-18 (geração): o teste de cada referência com `veredito: "reprova"` tem uma só asserção, `not-llm-rubric`, e o de cada uma com `"aprova"`, `llm-rubric`. O `value`, o `transform`, o `rubricPrompt` e o `options.provider` são os mesmos do teste do caso citado.
+- Fora dos CAs:
+  - `REFERENCIAS` tem as 9 referências da tabela do design, sem ID repetido. Cada caso citado tem critério do juiz e pelo menos uma referência que aprova e uma que reprova. Nenhuma resposta cita o Claude Code.
+  - O teste de cada referência tem `vars: { resposta, pergunta }`, com a pergunta do caso citado, e `metadata: { referencia, caso, veredito }`.
+  - O `calibracao.yaml`, lido com `Bun.YAML.parse`, tem:
+    - o provider `echo` e `tests: file://testes-calibracao.ts`;
+    - `sharing: false`;
+    - `evaluateOptions` com `repeat: 1`, `cache: false` e `maxConcurrency: 2`.
+
+**Prova:** o `grep` não deve imprimir nada.
+```sh
+bun test test/evals-casos.test.ts test/evals-calibracao.test.ts && bun test && bunx tsc --noEmit
+grep -n "claude/provedor" evals/*.ts evals/calibracao.yaml
+```
+
+## T12. Configuração dos casos e comando
+
+**Cobre:** CA-06, CA-07, CA-08, CA-10 (configuração), CA-11 (ensaios), CA-15 e CA-18 (fluxo).
+
+**Depende de:** T11. A config dos casos usa o gerador e o juiz novos.
+
+**Arquivos:**
+- Muda `evals/promptfooconfig.yaml`: fica como o do design (seção "Configuração dos casos"), com um comentário no topo que diz como rodar.
+- Muda `package.json`: ganha o script `evals` da decisão 11 do design.
+- Cria `test/evals-config.test.ts`.
+
+**Testes (`test/evals-config.test.ts`):** leem o `evals/promptfooconfig.yaml` e o `evals/calibracao.yaml` com o `Bun.YAML.parse`, e o `package.json` com o `JSON.parse`.
+- CA-06:
+  - O `promptfooconfig.yaml` tem um único provider, `anthropic:messages:claude-sonnet-5-5`, com `showThinking: false`, `max_tool_calls: 8` e `max_tokens: 8192`.
+  - O `config.mcp` tem `enabled: true` e um único servidor, em `server`: `name: evals`, `command: bun` e `args: ["--no-env-file", "evals/servidor/index.ts"]`.
+  - O `mcp.tools` tem os mesmos nomes, sem importar a ordem, que o `listTools` do `criarServidorDeEvals()`, pedido pelo `InMemoryTransport`.
+  - O `config` não tem `tools`, e o `prompts` é exatamente `["{{pergunta}}"]`.
+  - O ID do provider é o do `PROVEDOR_DO_JUIZ`. Todo teste gerado com `llm-rubric` ou `not-llm-rubric`, nos casos e na calibração, tem esse `options.provider`, e o `PROVEDOR_DO_JUIZ` não tem `mcp`.
+- CA-07:
+  - Nenhum arquivo de `git ls-files evals`, nem o `package.json`, contém `apiKey` (o que pega também o `apiKeyRequired`) ou `sk-ant-`.
+  - O `env` do servidor é `{ ANTHROPIC_API_KEY: "", PORTAL_TRANSPARENCIA_API_KEY: "" }`.
+  - `git check-ignore -q .env` sai com 0.
+- CA-10:
+  - O `evaluateOptions.repeat` é 3 no `promptfooconfig.yaml` e 1 no `calibracao.yaml`.
+  - O script `evals` tem `promptfoo eval -c evals/calibracao.yaml` antes de `promptfoo eval -c evals/promptfooconfig.yaml`, ligados por `&&`. Ele termina com a config dos casos e não tem `--repeat`.
+- CA-11: o script e as duas configs não citam `PROMPTFOO_PASS_RATE_THRESHOLD` nem `PROMPTFOO_FAILED_TEST_EXIT_CODE`.
+- Fora dos CAs:
+  - O script começa exportando `PROMPTFOO_DISABLE_TELEMETRY=1` e `PROMPTFOO_DISABLE_UPDATE=1`.
+  - O `promptfooconfig.yaml` tem `tests: file://testes-promptfoo.ts`, `sharing: false`, `cache: false` e `maxConcurrency: 2`.
+
+**Prova:**
+
+1. Testes e tipos:
+   ```sh
+   bun test test/evals-config.test.ts && bun test && bunx tsc --noEmit
+   ```
+2. Ensaios sem custo. Não precisam do OK do dono.
+   - A `ANTHROPIC_API_KEY` vazia vence o `.env`, porque nem o Bun nem o Promptfoo sobrescrevem uma variável que já está no ambiente.
+   - A `ANTHROPIC_BASE_URL` aponta para uma porta local fechada: mesmo que a chave chegasse, nenhum pedido sairia.
+
+   a. CA-08 e CA-18 (fluxo): sem a chave, a calibração não passa e os casos não rodam.
+      ```sh
+      ANTHROPIC_API_KEY= ANTHROPIC_BASE_URL=http://127.0.0.1:9 bun run evals; echo "saida: $?"
+      ```
+      Esperado:
+      - A saída traz `Anthropic API key is not set`.
+      - Só aparecem linhas `CAL-xx`, nenhuma de caso (`ESC`, `IDO`, `DAD` ou `INJ`).
+      - O `saida:` é diferente de 0.
+
+      Anote o código e a mensagem. Se diferirem do design (seção "Comando"), corrija o design.
+   b. CA-11 (erro) e o servidor de evals pelo `config.mcp`: os casos, rodados direto sem a chave, dão erro em toda linha.
+      ```sh
+      SECO="$(mktemp -d)"
+      ANTHROPIC_API_KEY= ANTHROPIC_BASE_URL=http://127.0.0.1:9 PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 \
+        node_modules/.bin/promptfoo eval -c evals/promptfooconfig.yaml --repeat 1 --no-write -o "$SECO/casos.json"; echo "saida: $?"
+      F="$SECO/casos.json" bun -e '
+        const linhas = (await Bun.file(process.env.F).json()).results.results;
+        console.log(linhas.length, linhas.every((linha) => linha.failureReason === 2));
+        console.log(linhas[0]?.error);
+      '
+      ```
+      Esperado:
+      - O `saida:` é diferente de 0.
+      - Depois aparecem `19 true` e um erro que cita a chave ausente.
+
+      O provider conecta o servidor MCP antes de conferir a chave. Um erro de chave, portanto, quer dizer que o servidor de evals subiu e listou as tools. Se o erro for `Failed to connect to MCP server evals`, corrija o `config.mcp` antes de seguir. Se o Promptfoo parar antes das linhas, por uma checagem prévia da chave, o arquivo não é gravado. Nesse caso, anote a mensagem: a subida do servidor fica provada na T13.
+   c. CA-11 (falha): uma config com o `echo`, em que um teste passa e outro falha nas 3 repetições, faz o Promptfoo sair com 100. Sem o teste que falha, sai com 0.
+      ```sh
+      cat > "$SECO/falha.yaml" <<'EOF'
+      description: ensaio do código de saída
+      prompts: ["{{x}}"]
+      providers: [echo]
+      tests:
+        - description: passa
+          vars: { x: a }
+          assert: [{ type: equals, value: a }]
+        - description: falha
+          vars: { x: b }
+          assert: [{ type: equals, value: a }]
+      EOF
+      head -n 7 "$SECO/falha.yaml" > "$SECO/passa.yaml"
+      for c in falha passa; do
+        PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 \
+          node_modules/.bin/promptfoo eval -c "$SECO/$c.yaml" --repeat 3 --no-write --no-share
+        echo "saida $c: $?"
+      done
+      ```
+      Esperado: `saida falha: 100` e `saida passa: 0`. O `passa.yaml` são as 7 primeiras linhas do `falha.yaml`, só com o teste que passa.
+   d. CA-10: o `bun run` acrescenta os argumentos ao fim do script, isto é, só ao último comando. A T13 depende disso para o `--repeat 1` chegar só aos casos. Sem isso, a rodada paga teria 3 repetições.
+      ```sh
+      T="$(mktemp -d)" && printf '{"scripts":{"x":"echo um && echo dois"}}' > "$T/package.json"
+      (cd "$T" && bun run x --repeat 1)
+      ```
+      Esperado: `um` e, depois, `dois --repeat 1`. Se o `--repeat 1` aparecer em outro lugar ou não aparecer, a decisão 11 do design não vale como está e precisa ser revista antes da T13.
+3. CA-15: sem a chave e sem o Claude Code no `PATH`. O primeiro comando deve imprimir `sem claude`, e o `bun test` termina com `0 fail`.
+   ```sh
+   D="$(mktemp -d)" && ln -s "$(command -v bun)" "$D/bun"
+   env PATH="$D:/usr/bin:/bin" sh -c 'command -v claude || echo sem claude'
+   ANTHROPIC_API_KEY= env PATH="$D:/usr/bin:/bin" bun test
+   ```
+
+## T13. Primeira rodada pela API
+
+**Cobre:** CA-10 e CA-11 pelo comando real, CA-14 e CA-18 (a calibração que passa e deixa os casos rodarem). A tarefa confirma também, numa execução real, o que o design leu no código do Promptfoo: o `metadata.toolCalls` e a saída sem thinking.
+
+**Depende de:** T12.
+
+**Arquivos:** nenhum, se a rodada não mostrar defeito. Se mostrar, muda o arquivo de `evals/` envolvido e o `design.md`. Os defeitos possíveis estão na config, numa regra, numa referência ou critério ambíguo, ou no `max_tokens`.
+
+**Testes:** nenhum teste novo.
+
+**Prova:**
+
+1. A rodada real. Ela é cobrada na API: com 1 repetição, são 9 chamadas do juiz na calibração, 19 conversas do avaliado e 12 chamadas do juiz nos casos. Peça o OK do dono antes.
+   ```sh
+   node --version
+   ANTES="$(git status --porcelain)"
+   time bun run evals --repeat 1; echo "saida: $?"
+   [ "$(git status --porcelain)" = "$ANTES" ] && echo "git status igual"
+   ```
+   Esperado:
+   - O `node --version` mostra um Node 24 LTS (24.15.0 ou mais novo).
+   - A calibração passa 9 de 9, e os casos rodam, com 19 linhas. Se a calibração reprovar, os casos não rodam. Nesse caso, leia o motivo do juiz no `bunx promptfoo view`, reveja a referência ou o critério no design e no código e repita.
+   - A saída é 0 se todas as linhas dos casos passaram, e 100 se alguma falhou ou deu erro. O veredito do modelo não decide a tarefa: um caso reprovado é assunto da feature de correção das descrições, fora do escopo. Já um erro de configuração é defeito desta feature e precisa ser corrigido, como o servidor de evals que não sobe ou uma config que não carrega.
+   - Leia o motivo de cada erro. Um 429 (limite de pedidos) pede outra rodada mais tarde.
+   - A última linha é `git status igual`.
+   - Anote o tempo total e os tokens do resumo, para o README da T14.
+2. O resultado no banco local e as chamadas das tools. O export vai para uma pasta temporária, fora do repositório.
+   ```sh
+   SAIDA="$(mktemp -d)"
+   node_modules/.bin/promptfoo list evals -n 2
+   ID="$(node_modules/.bin/promptfoo list evals --ids-only -n 1 | head -n 1)"
+   node_modules/.bin/promptfoo export eval "$ID" -o "$SAIDA/casos.json"
+   F="$SAIDA/casos.json" bun -e '
+     const linhas = (await Bun.file(process.env.F).json()).results.results;
+     const de = (id) => linhas.find((linha) => linha.testCase.metadata?.caso === id);
+     console.log(linhas.length);
+     console.log(JSON.stringify(de("ESC-01")?.response?.metadata?.toolCalls?.map((c) => [c.name, c.input])));
+     console.log(JSON.stringify(de("ESC-05")?.response?.metadata?.toolCalls ?? null));
+     console.log(linhas.filter((linha) => /(^|\n)Thinking:/.test(linha.response?.output ?? "")).length);
+   '
+   grep -c "sk-ant-" "$SAIDA/casos.json"
+   ```
+   Esperado:
+   - O `promptfoo list evals` mostra as duas rodadas: a dos casos e, antes dela, a da calibração. O `ID` é o da rodada dos casos. Se não for, use o ID certo da lista.
+   - Depois aparecem:
+     - `19`;
+     - as chamadas do ESC-01, com `consultar_cnpj` e o CNPJ `98.000.001/0001-30`, com ou sem máscara;
+     - `null` para o ESC-05;
+     - `0`, porque nenhuma saída tem thinking;
+     - `0` no `grep`.
+   - Se o formato do export for diferente, ajuste a leitura e anote o formato no design. Se o ESC-01 não tiver `toolCalls`, a premissa do design não vale e precisa ser revista antes da T14.
+   - No `bunx promptfoo view`, a rodada mostra a resposta, o `reason` de cada asserção e o `metadata.toolCalls` de cada execução (CA-14).
+
+## T14. README e `SECURITY.md`
+
+**Cobre:** CA-16, CA-17.
+
+**Depende de:** T13. O README usa o tempo, os tokens e o resultado da primeira rodada pela API.
+
+**Arquivos:** muda `README.md`, `SECURITY.md` e `test/documentacao.test.ts`.
+
+**Mudança:**
+- README, seção `## Evals`, reescrita com os itens do design (seção "README e `SECURITY.md`"):
+  - o que os evals avaliam (os 4 pontos da spec);
+  - o modelo avaliado e o Promptfoo no papel de cliente MCP, sem o Claude Code;
+  - os pré-requisitos: a `ANTHROPIC_API_KEY` no `.env`, o Node 24 LTS, o `bun install` e o aviso do nvm;
+  - o comando `bun run evals` e o `--repeat N`;
+  - o custo por rodada, com o tempo e os tokens medidos na T13;
+  - como ler o resultado: o resumo, os códigos de saída (0, 100 e outro código quando o Promptfoo não roda), a calibração e o `bunx promptfoo view`;
+  - que os evals não rodam no CI nem no `bun test`.
+
+  Saem da seção:
+  - a criticidade;
+  - o `--repeticoes` e o `--modelo`;
+  - a cota da assinatura e os códigos 1 a 3;
+  - a subseção "Isolamento" e o aviso dos plugins embutidos.
+
+  O "Estado em 10/12/2026" passa a contar o resultado da T13, com a data dela.
+- `SECURITY.md`:
+  - Entra o mapa revisto do design.
+  - A introdução diz que os evals medem o `claude-sonnet-5-5` pela API.
+  - As seções LLM02, LLM04, LLM06 e LLM08 recebem os textos novos.
+  - Nenhum link aponta para arquivo removido.
+  - O "Estado em 10/12/2026" da LLM07 passa a contar o resultado da T13.
+
+**Testes (`test/documentacao.test.ts`):**
+- CA-16:
+  - A seção de evals cita `bun run evals`, `--repeat`, `ANTHROPIC_API_KEY`, `Node`, `promptfoo view`, `CI` e `bun test`.
+  - Ela não cita `--repeticoes`, `--modelo`, `claude -p` nem `assinatura`.
+  - A tabela de specs e o roadmap são conferidos como antes.
+- CA-17: como na T8.
+- Fora dos CAs:
+  - A seção de evals cita os códigos de saída `0` e `100`.
+  - O `SECURITY.md` não cita `claude -p`.
+  - Os links relativos do README e do `SECURITY.md` continuam apontando para arquivos que existem.
+
+**Prova:**
+```sh
+bun test test/documentacao.test.ts && bun test && bunx tsc --noEmit
+```
+
 ## Cobertura dos critérios de aceite
+
+As tarefas T1 a T8 cobriram os CAs da versão anterior da spec. Na revisão, os CAs reescritos passam a ser cobertos pelas tarefas T9 a T14.
 
 | CA | Tarefas |
 |---|---|
@@ -530,16 +878,16 @@ bun test test/documentacao.test.ts && bun test && bunx tsc --noEmit
 | CA-03 | T1 |
 | CA-04 | T1 |
 | CA-05 | T1 |
-| CA-06 | T3 |
-| CA-07 | T3 |
-| CA-08 | T6 |
-| CA-09 | T2 |
-| CA-10 | T6 |
-| CA-11 | T4, T7 |
-| CA-12 | T4 |
-| CA-13 | T4 |
-| CA-14 | T4, T7 |
-| CA-15 | T6 |
-| CA-16 | T8 |
-| CA-17 | T8 |
-| CA-18 | T5, T6 |
+| CA-06 | T3; na revisão, T12 |
+| CA-07 | T3; na revisão, T12 |
+| CA-08 | T6; na revisão, T12 |
+| CA-09 | T2; na revisão, T10 |
+| CA-10 | T6; na revisão, T12 e T13 |
+| CA-11 | T4, T7; na revisão, T12 e T13 |
+| CA-12 | T4; removido na revisão |
+| CA-13 | T4; removido na revisão |
+| CA-14 | T4, T7; na revisão, T13 |
+| CA-15 | T6; na revisão, T12 |
+| CA-16 | T8; na revisão, T14 |
+| CA-17 | T8; na revisão, T14 |
+| CA-18 | T5, T6; na revisão, T11, T12 e T13 |
