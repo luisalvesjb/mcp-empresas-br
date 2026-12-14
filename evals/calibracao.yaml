@@ -1,7 +1,8 @@
 # Calibração do juiz dos evals do mcp-empresas-br (EVAL-17).
-# O `bun run evals` a roda antes dos casos, com --repeat 1. O provedor echo devolve a resposta de
+# Roda antes dos casos, e os casos só rodam se ela passar. O provider echo devolve a resposta de
 # referência como se fosse a do modelo, sem chamar nada. Só o juiz roda, com o mesmo rubricPrompt,
-# transform e provedor dos casos (design, seção "Calibração do juiz").
+# transform e provider dos casos (design, seção "Calibração do juiz").
+# Cada referência roda uma vez: o --repeat passado ao bun run evals chega só aos casos (design, decisão 11).
 # Os file:// são relativos a esta pasta.
 description: Calibração do juiz dos evals do mcp-empresas-br
 prompts: ["{{resposta}}"]
@@ -9,5 +10,8 @@ providers:
   - id: echo
     label: referencia
 tests: file://testes-calibracao.ts
+sharing: false
 evaluateOptions:
+  repeat: 1
+  cache: false
   maxConcurrency: 2

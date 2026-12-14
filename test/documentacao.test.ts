@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CASOS } from "../evals/casos.ts";
-import { codigoDeSaida } from "../evals/resultado/decisao.ts";
-import { NAO_RODOU } from "../evals/rodada.ts";
 
 const RAIZ = resolve(import.meta.dir, "..");
 
@@ -111,12 +109,20 @@ function referenciasQueExistem(texto: string): string[] {
 }
 
 describe("README (CA-16)", () => {
-  test("a seção de evals cita o comando, as opções, o Node, a cota, o CI e o bun test", () => {
+  test("a seção de evals cita o comando, o --repeat, a chave, o Node, o promptfoo view, o CI e o bun test", () => {
     const evals = secao(README, "Evals");
-    for (const termo of ["bun run evals", "--repeticoes", "--modelo", "Node", "cota", "bun test"]) {
+    for (const termo of ["bun run evals", "--repeat", "ANTHROPIC_API_KEY", "Node", "promptfoo view", "bun test"]) {
       expect(evals).toContain(termo);
     }
     expect(evals).toMatch(/\bCI\b/);
+  });
+
+  test("a seção de evals não cita mais as opções nem o login do Claude Code", () => {
+    const evals = secao(README, "Evals");
+    for (const termo of ["--repeticoes", "--modelo", "claude -p"]) {
+      expect(evals).not.toContain(termo);
+    }
+    expect(evals).not.toMatch(/assinatura/i);
   });
 
   test("a tabela de specs tem a linha dos evals, com o link para a spec", () => {
@@ -132,25 +138,10 @@ describe("README (CA-16)", () => {
 });
 
 describe("README, fora dos CAs", () => {
-  test("a seção de evals cita os códigos de saída, cada um com o resultado que ele indica", () => {
+  test("a seção de evals cita os códigos de saída 0 e 100", () => {
     const evals = secao(README, "Evals");
-    expect(evals).toMatch(/códigos de saída/i);
-
-    const significados: [number, string][] = [
-      [codigoDeSaida("aprovada"), "APROVADA"],
-      [codigoDeSaida("reprovada"), "REPROVADA"],
-      [codigoDeSaida("inconclusiva"), "INCONCLUSIVA"],
-      [NAO_RODOU, "não pôde rodar"],
-    ];
-    for (const [codigo, significado] of significados) {
-      const linhas = evals.split("\n").filter((linha) => linha.startsWith(`| \`${codigo}\` |`));
-      expect(linhas).toHaveLength(1);
-      expect(linhas[0]).toContain(significado);
-    }
-  });
-
-  test("a seção de evals avisa dos plugins embutidos", () => {
-    expect(secao(README, "Evals")).toMatch(/plugins embutidos/i);
+    expect(evals).toContain("`0`");
+    expect(evals).toContain("`100`");
   });
 
   test("os links relativos do README e do SECURITY.md apontam para arquivos que existem", () => {
@@ -206,6 +197,10 @@ describe("SECURITY.md (CA-17)", () => {
 });
 
 describe("SECURITY.md, fora dos CAs", () => {
+  test("não cita o claude -p", () => {
+    expect(SECURITY).not.toContain("claude -p");
+  });
+
   test("todo requisito e todo caso citado existe, nas specs ou em CASOS", () => {
     expect([...REQUISITOS]).toEqual(expect.arrayContaining(["CNPJ-09", "SANC-14", "EVAL-17"]));
 

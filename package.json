@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "evals": "bun evals/rodar.ts"
+    "evals": "export PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 && promptfoo eval -c evals/calibracao.yaml && promptfoo eval -c evals/promptfooconfig.yaml"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
