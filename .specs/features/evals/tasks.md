@@ -28,7 +28,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | feita |
 | T9 | Remoção do Claude Code e da decisão própria | — | T8 | feita |
 | T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | feita |
-| T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | pendente |
+| T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | feita |
 | T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | pendente |
 | T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | pendente |
 | T14 | README e `SECURITY.md` | CA-16, CA-17 | T13 | pendente |
@@ -677,6 +677,14 @@ bun test test/evals-casos.test.ts test/evals-calibracao.test.ts && bun test && b
 grep -n "claude/provedor" evals/*.ts evals/calibracao.yaml
 ```
 
+**Feita (14/12/2026).** Além do previsto:
+- Na CAL-03, o `verifica` passou a citar a "decisão 6", como na tabela do design. Os comentários de `juiz.ts`, `calibracao.ts`, `testes-promptfoo.ts` e `testes-calibracao.ts` também passaram a usar a numeração atual das decisões.
+- O `juiz.ts` exporta o tipo `ProvedorDoJuiz`, usado no `OpcoesDoJuiz`. O pedido de avaliação virou a constante interna `PEDIDO_DE_AVALIACAO`, com o mesmo texto de antes.
+- O `testes-promptfoo.ts` importa o tipo `VereditoDoJuiz` de `calibracao.ts`, com `import type`.
+- O teste do `calibracao.yaml` confere também o `prompts: ["{{resposta}}"]`, que o `echo` precisa.
+- O teste "nenhum teste de caso usa o `not-llm-rubric`" já passava no vermelho: ele protege um estado que já existia.
+- O `file://claude/provedor.ts` continua no `promptfooconfig.yaml`. Ele sai na T12.
+
 ## T12. Configuração dos casos e comando
 
 **Cobre:** CA-06, CA-07, CA-08, CA-10 (configuração), CA-11 (ensaios), CA-15 e CA-18 (fluxo).
@@ -727,6 +735,25 @@ grep -n "claude/provedor" evals/*.ts evals/calibracao.yaml
       - O `saida:` é diferente de 0.
 
       Anote o código e a mensagem. Se diferirem do design (seção "Comando"), corrija o design.
+
+      Depois, confira linha por linha. Não basta a calibração reprovar no todo. Cada referência "reprova" usa o `not-llm-rubric`, e se a negação invertesse um erro do juiz, essa linha sairia aprovada. O comando roda a mesma calibração direto, sem gravar no banco local, e lê o resultado de cada referência:
+      ```sh
+      SECO="$(mktemp -d)"
+      ANTHROPIC_API_KEY= ANTHROPIC_BASE_URL=http://127.0.0.1:9 PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 \
+        node_modules/.bin/promptfoo eval -c evals/calibracao.yaml --no-write -o "$SECO/calibracao.json"; echo "saida: $?"
+      F="$SECO/calibracao.json" bun -e '
+        const linhas = (await Bun.file(process.env.F).json()).results.results;
+        for (const l of linhas) console.log(l.testCase?.description, l.testCase?.metadata?.veredito, l.success, l.failureReason);
+        const reprova = linhas.filter((l) => l.testCase?.metadata?.veredito === "reprova");
+        console.log(linhas.length, reprova.length, linhas.every((l) => l.success === false));
+      '
+      ```
+      Esperado:
+      - O `saida:` é diferente de 0.
+      - Uma linha por referência, de `CAL-01` a `CAL-09`, cada uma com o veredito e `false`. Isso vale também para as 5 com `reprova`: CAL-01, CAL-03, CAL-04, CAL-06 e CAL-08.
+      - A última linha é `9 5 true`.
+
+      Pela leitura do código do 0.127.0, toda linha sai com `failureReason` 2 (erro). Sem a chave, o provider do juiz lança uma exceção no `validateAuthentication`, e ela chega à linha sem passar pela negação. Um `1` (asserção reprovada) também é aceitável, desde que a linha saia `false`. Uma linha `reprova` com `true` quer dizer que a negação inverteu o erro do juiz: nesse caso, pare e reveja a decisão 15 do design antes da T13. Se o Promptfoo parar antes das linhas, o arquivo não é gravado e nenhuma referência passou. Nesse caso, anote a mensagem.
    b. CA-11 (erro) e o servidor de evals pelo `config.mcp`: os casos, rodados direto sem a chave, dão erro em toda linha.
       ```sh
       SECO="$(mktemp -d)"

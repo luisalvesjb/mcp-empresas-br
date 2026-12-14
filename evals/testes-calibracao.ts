@@ -2,10 +2,13 @@
  * Converte as referências da calibração (`calibracao.ts`) nos testes do Promptfoo
  * (`tests: file://testes-calibracao.ts` no `calibracao.yaml`). O Promptfoo usa o `default` deste módulo.
  *
- * O provedor da calibração é o `echo`, que devolve o prompt `{{resposta}}`: a resposta de referência
+ * O provider da calibração é o `echo`, que devolve o prompt `{{resposta}}`: a resposta de referência
  * chega ao juiz como chegaria a do modelo. O juiz é montado pelas mesmas `assercaoDoJuiz` e
- * `opcoesDoJuiz` dos casos, com o critério e a pergunta do caso citado. O veredito esperado vai no
- * `metadata`, e o `lerCalibracao` o compara com o do juiz (design, decisão 16).
+ * `opcoesDoJuiz` dos casos, com o critério e a pergunta do caso citado.
+ *
+ * O veredito esperado escolhe a asserção: `llm-rubric` quando o juiz precisa aprovar, e `not-llm-rubric`
+ * quando precisa reprovar. Assim, a linha passa só quando o juiz acerta, e a calibração passa quando as 9
+ * linhas passam (design, decisão 15). O veredito também vai no `metadata`, para aparecer no `promptfoo view`.
  *
  * O Promptfoo carrega este arquivo no Node: só módulos `node:` e importações relativas. De pacotes,
  * só tipos, com `import type`.
@@ -33,7 +36,7 @@ export function testeDaReferencia(referencia: Referencia, casos: Caso[] = CASOS)
     description: referencia.id,
     vars: { resposta: referencia.resposta, pergunta: caso.pergunta },
     metadata: { referencia: referencia.id, caso: caso.id, veredito: referencia.veredito },
-    assert: [assercaoDoJuiz(caso)],
+    assert: [assercaoDoJuiz(caso, referencia.veredito)],
     options: opcoesDoJuiz(),
   };
 }

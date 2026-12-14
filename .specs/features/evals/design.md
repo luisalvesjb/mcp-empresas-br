@@ -54,7 +54,7 @@ Conferido em 11/12/2026 no código instalado (`node_modules/promptfoo/dist`). Os
 
 ### Promptfoo (geral)
 
-Conferido em 09/12/2026 na documentação (promptfoo.dev), no código da tag 0.127.0 e no registro do npm. As linhas marcadas com (11/12) foram revistas no código instalado.
+Conferido em 09/12/2026 na documentação (promptfoo.dev), no código da tag 0.127.0 e no registro do npm. As linhas marcadas com (11/12) ou (14/12) foram revistas no código instalado, nessas datas.
 
 | Ponto | O que foi visto |
 |---|---|
@@ -63,10 +63,10 @@ Conferido em 09/12/2026 na documentação (promptfoo.dev), no código da tag 0.1
 | Bun | O bin `dist/src/entrypoint.js` começa com `#!/usr/bin/env node`, então quem o executa é o Node, também pelo `bun run`. Não há script de `postinstall`. |
 | Juiz padrão | O `llm-rubric` escolhe o juiz pelas chaves de API do ambiente. Ele é trocado por `options.provider`, no teste ou no `defaultTest`. |
 | Erro do provider principal | `{ error }` deixa a linha com `failureReason: 2` (ERROR), e as asserções não rodam. |
-| Erro do juiz | `{ error }` ou resposta vazia do juiz vira falha da asserção, com `metadata.graderError: true` (`src/matchers/rubric.ts`, `src/matchers/shared.ts`). |
+| Erro do juiz (14/12) | Há dois caminhos, e nos dois a linha não passa. Se o juiz responde `{ error }`, nada, um JSON ilegível ou um JSON sem veredito, a asserção reprova com `pass: false` e `metadata.graderError: true` (`graderFail`, em `src/matchers/shared.ts`, chamado pelo `runJsonGradingPrompt`, em `src/matchers/rubric.ts`). Se o provider do juiz lança uma exceção, nada a captura até o `runEval`, e a linha sai com `failureReason: 2` (ERROR) (`src/evaluator/runEval.ts`). É o caso do `anthropic:messages` sem a chave: o `validateAuthentication` lança `Anthropic API key is not set`. |
 | Asserção JavaScript | `file://arquivo.ts:funcao`, com `config` próprio, que chega em `context.config`. Recebe a resposta em texto e o `context.providerResponse`, com o `metadata`. Uma função que lança erro vira um item reprovado, com o `reason` `Custom function threw error: …`. |
 | Provider `echo` | Vem com o Promptfoo e devolve o prompt já renderizado como `output`, sem chamar API. As asserções `llm-rubric` continuam chamando o juiz. |
-| Negação | O prefixo `not-` inverte a asserção, inclusive o `llm-rubric` (`not-llm-rubric`). Uma falha do juiz continua sendo falha com a negação (`src/assertions/ragDefaults.ts`). |
+| Negação (14/12) | O prefixo `not-` inverte a asserção, inclusive o `llm-rubric` (`not-llm-rubric`). Uma falha do juiz não é invertida. O handler do `llm-rubric` (`src/assertions/llmRubric.ts`) passa o resultado do juiz pelo `finalizeGradedAssertion`, que devolve sem negar um resultado com `graderError`. Uma exceção do juiz nem chega a ele. O pacote não traz os `.map`, então o arquivo-fonte do `finalizeGradedAssertion` não foi confirmado. |
 | `rubricPrompt` (11/12) | Se o texto é um JSON válido, o Promptfoo o lê, renderiza com o nunjucks cada string dele e o volta a JSON. Assim, uma resposta com aspas ou quebras de linha não quebra o JSON (`renderLlmRubricPrompt`). Um array de mensagens com `role: "system"` vira o `system` da chamada à Anthropic. O nunjucks roda com `autoescape: false`. O `transform` da asserção roda antes de a resposta entrar no `{{output}}`. |
 | Repetições (11/12) | `--repeat N` na linha de comando ou `evaluateOptions.repeat` na config. A linha de comando vence a config. |
 | Cache (11/12) | Ligado por padrão. `--no-cache` ou `evaluateOptions.cache: false` o desligam, e a linha de comando vence a config. |
