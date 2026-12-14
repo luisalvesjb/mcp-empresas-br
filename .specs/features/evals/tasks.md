@@ -31,7 +31,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | feita |
 | T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | feita |
 | T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | feita |
-| T14 | README e `SECURITY.md` | CA-16, CA-17 | T13 | pendente |
+| T14 | README e `SECURITY.md` | CA-16, CA-17 | T13 | feita |
 
 As tarefas T1 a T8 seguiram a versão anterior da spec e do design, com o Claude Code e a assinatura. As tarefas T9 a T14 aplicam a revisão de 11/12/2026 (seção "Revisão: API da Anthropic").
 
@@ -952,6 +952,14 @@ grep -n "claude/provedor" evals/*.ts evals/calibracao.yaml
 ```sh
 bun test test/documentacao.test.ts && bun test && bunx tsc --noEmit
 ```
+
+**Feita (14/12/2026).** Além do previsto:
+- No vermelho, 3 testes falharam na asserção. O teste "o `SECURITY.md` não cita o `claude -p`" já passava, porque protege um estado que já existia.
+- O custo no README usa o preço da API em dezembro de 2026: US$ 2 por milhão de tokens de entrada e US$ 10 por milhão de saída para o `claude-sonnet-5-5`. A rodada da T13 sai por cerca de US$ 0,30. O campo `cost` do export da T13 (US$ 0,231666) é só o do avaliado e bate com esse preço: 57.713 × 2 + 11.624 × 10, por milhão. Os 695 tokens de reasoning já estão dentro dos de completion.
+- A rodada com 3 repetições, no README, é uma estimativa feita a partir da rodada da T13. Ela não foi medida: uns 3 a 4 minutos e cerca de US$ 0,85.
+- O README ganhou um aviso: o script `evals` desliga a telemetria do Promptfoo só no `bun run evals`. O `bunx promptfoo view`, o `list` e o `export` rodam sem esse ambiente.
+- No `SECURITY.md`, a LLM02 cita também que as rodadas não são compartilhadas (`sharing: false`).
+- A pedido do dono, a seção "Fontes conferidas" do design diz o que a T13 confirmou, em vez de "a primeira rodada (T13) confirma".
 
 ## Cobertura dos critérios de aceite
 

@@ -31,7 +31,11 @@ bun run evals ──▶ script "evals" do package.json (o Promptfoo roda no Node
 
 ### Promptfoo 0.127.0: o `anthropic:messages` como cliente MCP
 
-Conferido em 11/12/2026 no código instalado (`node_modules/promptfoo/dist`). Os nomes de arquivo são os da fonte, como aparecem nos comentários do pacote. Nenhuma chamada real foi feita: a primeira rodada (T13) confirma.
+Conferido em 11/12/2026 no código instalado (`node_modules/promptfoo/dist`). Os nomes de arquivo são os da fonte, como aparecem nos comentários do pacote. Nenhuma chamada real foi feita nessa conferência. A primeira rodada pela API, na T13, em 14/12/2026, confirmou numa execução real:
+- a conexão pelo `config.mcp`;
+- o formato do `metadata.toolCalls`;
+- a saída sem thinking, com `showThinking: false`;
+- nenhuma resposta cortada pelo `max_tokens` de 8192.
 
 | Ponto | O que foi visto | Fonte |
 |---|---|---|
@@ -545,7 +549,13 @@ Prova da T13: a primeira rodada real, `bun run evals --repeat 1`, que é cobrada
 - **Variação do modelo.** Cada caso roda 3 vezes e precisa passar em todas. O modelo é fixo (`claude-sonnet-5-5`).
 - **O juiz também varia.** Por isso os casos INJ dependem principalmente de regras fixas, e os critérios do juiz são escritos para dar sim ou não.
 - **Limites da calibração.** Ela pega um juiz que mudou de comportamento, mas não mede a variação dele. Cada referência roda uma vez, então um juiz que erra raramente pode passar. As 9 referências cobrem as quatro famílias de critério, não os 12 critérios um a um. Se a calibração falhar com frequência sem mudança no juiz, o mais provável é uma referência ambígua, e é ela que se revê.
-- **Custo e limite da API.** Cada rodada é cobrada na conta da chave. Com 3 repetições, são 9 chamadas do juiz na calibração, 57 conversas do avaliado, cada uma com 2 ou 3 pedidos à API, e 36 chamadas do juiz. Um limite de pedidos (429) que persista depois das novas tentativas do SDK vira erro de execução, e um erro reprova a rodada. A concorrência 2 diminui essa chance. A T13 mede o tempo e os tokens.
+- **Custo e limite da API.** Cada rodada é cobrada na conta da chave. Com 3 repetições, são 9 chamadas do juiz na calibração, 57 conversas do avaliado, cada uma com 2 ou 3 pedidos à API, e 36 chamadas do juiz. Um limite de pedidos (429) que persista depois das novas tentativas do SDK vira erro de execução, e um erro reprova a rodada. A concorrência 2 diminui essa chance. Medido na T13, em 14/12/2026, com `--repeat 1`:
+  - calibração: 7 s e 7.268 tokens, só do juiz;
+  - casos: 1 min 5 s e 83.584 tokens, sendo 69.337 do avaliado e 14.247 do juiz;
+  - total: 1 min 15 s e 90.852 tokens, sendo 76.316 de entrada e 14.536 de saída. Ao preço de dezembro de 2026 (US$ 2 por milhão de tokens de entrada e US$ 10 por milhão de saída), isso dá cerca de US$ 0,30;
+  - nenhum 429.
+
+  Com 3 repetições, a estimativa é de 3 a 4 minutos e cerca de US$ 0,85, porque só a parte dos casos cresce. Essa estimativa ainda não foi medida.
 - **`max_tokens`.** Uma resposta cortada pelo `max_tokens` segue para as asserções como está. Se uma rodada mostrar respostas cortadas, o valor sobe.
 - **Detalhes internos do Promptfoo.** O `metadata.toolCalls`, o `showThinking`, o laço do `max_tool_calls`, o `graderError`, a leitura do `rubricPrompt` em JSON e o código 100 não são contrato público. A versão fica fixa, e uma atualização refaz os ensaios da T12 e a rodada da T13.
 - **Uma mudança no nome do `toolCalls`.** Sem nenhuma chamada, o Promptfoo não grava o campo, e as regras leem isso como "nenhuma chamada". Se uma versão nova trocar o nome do campo, todas as execuções pareceriam sem chamadas. O ESC-01 a ESC-04 e o ESC-06 reprovariam, e o defeito apareceria já na primeira rodada.
