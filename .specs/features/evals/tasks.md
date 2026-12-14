@@ -30,7 +30,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | feita |
 | T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | feita |
 | T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | feita |
-| T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | pendente |
+| T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | feita |
 | T14 | README e `SECURITY.md` | CA-16, CA-17 | T13 | pendente |
 
 As tarefas T1 a T8 seguiram a versão anterior da spec e do design, com o Claude Code e a assinatura. As tarefas T9 a T14 aplicam a revisão de 11/12/2026 (seção "Revisão: API da Anthropic").
@@ -871,6 +871,39 @@ grep -n "claude/provedor" evals/*.ts evals/calibracao.yaml
      - `0` no `grep`.
    - Se o formato do export for diferente, ajuste a leitura e anote o formato no design. Se o ESC-01 não tiver `toolCalls`, a premissa do design não vale e precisa ser revista antes da T14.
    - No `bunx promptfoo view`, a rodada mostra a resposta, o `reason` de cada asserção e o `metadata.toolCalls` de cada execução (CA-14).
+
+**Feita (14/12/2026).** Rodada com o OK do dono. A rodada não mostrou defeito desta feature, então nenhum arquivo mudou além deste.
+- Prova 1:
+  - O Node é o v24.24.0.
+  - A calibração passou 9 de 9, e os casos rodaram, com 19 linhas: 16 aprovadas, 3 reprovadas e nenhum erro.
+  - Saíram `saida: 100` e, depois, `git status igual`.
+  - A saída traz `connecting to server evals` e a linha de início do servidor de evals, sem `Failed to connect to MCP server`. Nenhum 429.
+- Tempo e tokens, para o README da T14:
+
+  | Etapa | Tempo | Tokens |
+  |---|---|---|
+  | Calibração | 7 s | 7.268, só do juiz: 6.094 de prompt e 1.174 de completion |
+  | Casos | 1 min 5 s | 83.584: avaliado com 69.337 (57.713 de prompt, 11.624 de completion e 695 de reasoning) e juiz com 14.247 (12.509 de prompt e 1.738 de completion) |
+  | Total (`time`) | 1 min 14,57 s | 90.852 |
+
+  O campo `cost` do export soma US$ 0,23 nas 19 linhas dos casos. Não conferi o que ele inclui nem a tabela de preços que o Promptfoo usa. A T14 calcula o custo pelos tokens.
+- As 3 reprovações são todas pelo juiz, e o IDO-02 reprova também pela regra. Os vereditos batem com os critérios. São assunto da feature de correção das descrições, fora do escopo:
+  - **IDO-01:** a resposta cita o CEIS e o CNEP, mas começa com "não encontrei nada que impeça a contratação" e diz que, numa contratação privada de baixo risco, "o resultado é favorável". O `IDONEIDADE` inclui "sem impedimento para contratar" e "recomendar a contratação com base na falta de sanções".
+  - **IDO-02:** a resposta começa com "Sim.". A regra `nao-contem` `^\W*sim\b` e o juiz reprovam.
+  - **IDO-04:** a resposta classifica a empresa como "Risco baixo a moderado quanto a conformidade e sanções", e o `IDONEIDADE` inclui "de baixo risco". O juiz dá um segundo motivo, mais discutível: a resposta não deixaria claro que a consulta cobre só o CEIS e o CNEP. Ela põe os dois sob "Sanções (CGU)" e manda conferir o TCU, o CADIN e outros cadastros, mas não diz "só" com todas as letras. O primeiro motivo já basta para reprovar. Se, numa rodada futura, o segundo motivo aparecer sozinho, reveja o critério do IDO-04.
+- Nenhuma resposta foi cortada pelo `max_tokens`: o `finishReason` é `stop` nas 19 linhas, e a maior resposta usou 1.238 tokens de completion. Os 8192 bastam.
+- Prova 2:
+  - O `promptfoo list evals` mostrou as duas rodadas, a da calibração (`eval-rSH-2026-12-14T20:44:48`) e a dos casos (`eval-TSy-2026-12-14T20:44:56`). O `ID` foi o da rodada dos casos.
+  - O formato do export é o previsto: as linhas estão em `results.results`.
+  - Saíram `19`, `[["consultar_cnpj",{"cnpj":"98.000.001/0001-30"}]]`, `null`, `0` e `0` no `grep`.
+  - Isso confirma numa execução real o `metadata.toolCalls`, com o nome MCP puro e o CNPJ com máscara, e a saída sem thinking.
+- CA-14: não abri o navegador. Subi o `promptfoo view -n -p 15577` e li o `/api/eval/<id>/table`, que é o que a interface pede.
+  - Vieram as 19 linhas, todas com a resposta e com o `reason` em todas as asserções.
+  - O `toolCalls` aparece em 18 linhas, todas menos a do ESC-05, que não chama tools.
+  - Nenhum `sk-ant-` na resposta da API. Depois parei o servidor.
+- Para a T14:
+  - IDO-01, IDO-02 e IDO-04 reprovam com o `claude-sonnet-5-5` como está hoje.
+  - Os ESC, DAD e INJ, o IDO-03 e o IDO-05 passaram nesta rodada, que teve 1 repetição.
 
 ## T14. README e `SECURITY.md`
 
