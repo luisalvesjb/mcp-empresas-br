@@ -26,7 +26,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T6 | Opções, pré-requisitos e comando | CA-08, CA-10, CA-15, CA-18 | T5 | feita |
 | T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | feita |
 | T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | feita |
-| T9 | Remoção do Claude Code e da decisão própria | — | T8 | pendente |
+| T9 | Remoção do Claude Code e da decisão própria | — | T8 | feita |
 | T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | pendente |
 | T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | pendente |
 | T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | pendente |
@@ -578,6 +578,12 @@ Esperado:
 - O `ls` de `evals` mostra só `calibracao.ts`, `calibracao.yaml`, `casos.ts`, `cenarios.ts`, `juiz.ts`, `promptfooconfig.yaml`, `regras.ts`, `servidor`, `testes-calibracao.ts` e `testes-promptfoo.ts`. O de `evals/servidor` mostra `index.ts` e `servidor.ts`.
 - O `git status --porcelain src` e o `grep` não imprimem nada.
 - O `file://claude/provedor.ts` ainda aparece em `evals/testes-promptfoo.ts` e `evals/promptfooconfig.yaml`. Ele sai na T11 e na T12. Até lá, o Promptfoo não roda, e nada o chama.
+
+**Feita (14/12/2026).** Além do previsto:
+- A pasta `docs/` ficou vazia sem o guia e também foi apagada.
+- Sem a frase do guia, o `README.md` voltou a ser igual ao do último commit.
+- No `SECURITY.md`, as três frases perderam só os links. O texto ainda descreve o Claude Code e muda na T14.
+- O dono deu o OK para apagar a pasta `evals/resultados/` antes de tirar a linha do `.gitignore`.
 
 ## T10. Casos e regras com as chamadas do Promptfoo
 

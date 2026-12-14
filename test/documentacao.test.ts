@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CASOS } from "../evals/casos.ts";
-import { codigoDeSaida } from "../evals/resultado/decisao.ts";
-import { NAO_RODOU } from "../evals/rodada.ts";
 
 const RAIZ = resolve(import.meta.dir, "..");
 
@@ -132,23 +130,6 @@ describe("README (CA-16)", () => {
 });
 
 describe("README, fora dos CAs", () => {
-  test("a seção de evals cita os códigos de saída, cada um com o resultado que ele indica", () => {
-    const evals = secao(README, "Evals");
-    expect(evals).toMatch(/códigos de saída/i);
-
-    const significados: [number, string][] = [
-      [codigoDeSaida("aprovada"), "APROVADA"],
-      [codigoDeSaida("reprovada"), "REPROVADA"],
-      [codigoDeSaida("inconclusiva"), "INCONCLUSIVA"],
-      [NAO_RODOU, "não pôde rodar"],
-    ];
-    for (const [codigo, significado] of significados) {
-      const linhas = evals.split("\n").filter((linha) => linha.startsWith(`| \`${codigo}\` |`));
-      expect(linhas).toHaveLength(1);
-      expect(linhas[0]).toContain(significado);
-    }
-  });
-
   test("a seção de evals avisa dos plugins embutidos", () => {
     expect(secao(README, "Evals")).toMatch(/plugins embutidos/i);
   });

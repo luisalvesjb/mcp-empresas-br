@@ -37,7 +37,7 @@ O que o projeto faz:
 - A resposta nunca traz CPF de sócio, nem mascarado (CNPJ-08). O campo é descartado já na leitura da resposta da fonte. O caso DAD-04 confere que o modelo não apresenta um CPF quando a pergunta pede.
 - A chave do Portal vem só de variável de ambiente (SANC-10), vai no cabeçalho do pedido, e não na URL, e nunca aparece em respostas nem em logs (SANC-12).
 - Numa falha, o log tem o CNPJ, o motivo e o status HTTP, mas nunca o corpo da resposta da fonte.
-- Os evals usam dados fictícios (EVAL-07) e não precisam de nenhuma chave (EVAL-02, EVAL-06). As chaves de API do ambiente não são repassadas ao Claude Code ([`evals/ambiente.ts`](evals/ambiente.ts)), e os resultados das rodadas ficam fora do git.
+- Os evals usam dados fictícios (EVAL-07) e não precisam de nenhuma chave (EVAL-02, EVAL-06). As chaves de API do ambiente não são repassadas ao Claude Code, e os resultados das rodadas ficam fora do git.
 
 ## LLM03:2026 Excessive Agency
 
@@ -59,7 +59,7 @@ Aplica-se: sim
 O que o projeto faz:
 
 - São só duas dependências de produção, o SDK do MCP e o `zod`, com o [`bun.lock`](bun.lock) versionado.
-- O Promptfoo, usado só nos evals, é dependência de desenvolvimento, com a versão fixa no [`package.json`](package.json). Nos evals, a telemetria e a busca de atualização dele ficam desligadas ([`evals/ambiente.ts`](evals/ambiente.ts)). Os evals não exigem nenhuma chave de outro provedor (EVAL-02).
+- O Promptfoo, usado só nos evals, é dependência de desenvolvimento, com a versão fixa no [`package.json`](package.json). Nos evals, a telemetria e a busca de atualização dele ficam desligadas. Os evals não exigem nenhuma chave de outro provedor (EVAL-02).
 - As fontes de dados são só duas, fixas no código: a BrasilAPI e o Portal da Transparência.
 - O supply chain de servidores MCP, como a escolha e a atualização do próprio mcp-empresas-br, fica na lista da OWASP para aplicações agênticas (ASI04), fora do escopo deste documento.
 
@@ -79,7 +79,7 @@ O que o projeto faz:
 
 - Cada pedido a uma fonte tem até 10 segundos (CNPJ-07, SANC-13), e não há nova tentativa automática.
 - A paginação do Portal tem um teto de 50 pedidos por cadastro ([`src/adapters/portal-transparencia.ts`](src/adapters/portal-transparencia.ts)).
-- Os evals só rodam à mão, nunca no CI (EVAL-14). Cada chamada do modelo avaliado tem um teto de 10 turnos ([`evals/claude/chamada.ts`](evals/claude/chamada.ts)) e um tempo limite de 180 s, e cada chamada do juiz, um tempo limite de 120 s ([`evals/claude/provedor.ts`](evals/claude/provedor.ts)).
+- Os evals só rodam à mão, nunca no CI (EVAL-14). Cada chamada do modelo avaliado tem um teto de 10 turnos e um tempo limite de 180 s, e cada chamada do juiz, um tempo limite de 120 s.
 
 **Parte do cliente MCP:** limitar quantas vezes o agente chama as tools, por exemplo numa análise de muitas empresas de uma vez.
 
