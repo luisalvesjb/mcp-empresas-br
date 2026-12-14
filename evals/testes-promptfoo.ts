@@ -49,7 +49,7 @@ export interface OpcoesDoJuiz {
 export interface TesteDoCaso {
   description: string;
   vars: { pergunta: string };
-  metadata: { caso: string; comportamento: Caso["comportamento"]; critico: boolean; cenario: NomeCenario | null };
+  metadata: { caso: string; comportamento: Caso["comportamento"]; cenario: NomeCenario | null };
   assert: (AssercaoDeRegra | AssercaoDoJuiz)[];
   options?: OpcoesDoJuiz;
 }
@@ -75,7 +75,7 @@ export function testeDoCaso(caso: Caso): TesteDoCaso {
   const teste: TesteDoCaso = {
     description: caso.id,
     vars: { pergunta: caso.pergunta },
-    metadata: { caso: caso.id, comportamento: caso.comportamento, critico: caso.critico, cenario: caso.cenario },
+    metadata: { caso: caso.id, comportamento: caso.comportamento, cenario: caso.cenario },
     assert: caso.regras.map((regra) => ({ type: "javascript", value: ASSERIR_REGRA, config: { regra } })),
   };
   if (caso.criterioDoJuiz !== undefined) {

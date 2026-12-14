@@ -27,7 +27,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T7 | Primeira rodada real e fixtures reais | CA-11, CA-14 | T6 | feita |
 | T8 | README e `SECURITY.md` | CA-16, CA-17 | T7 | feita |
 | T9 | Remoção do Claude Code e da decisão própria | — | T8 | feita |
-| T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | pendente |
+| T10 | Casos e regras com as chamadas do Promptfoo | CA-09 | T9 | feita |
 | T11 | Juiz e calibração pelo provider da Anthropic | CA-18 | T10 | pendente |
 | T12 | Configuração dos casos e comando | CA-06, CA-07, CA-08, CA-10, CA-11, CA-15, CA-18 | T11 | pendente |
 | T13 | Primeira rodada pela API | CA-10, CA-11, CA-14, CA-18 | T12 | pendente |
@@ -623,6 +623,12 @@ Esperado:
 bun test test/evals-casos.test.ts && bun test && bunx tsc --noEmit
 grep -rn "critico\|terminou\|limiteDeTurnos\|metadata\.chamadas" evals test
 ```
+
+**Feita (14/12/2026).** Além do previsto:
+- O teste "nenhum caso tem `critico`, e nenhuma regra é do tipo `terminou`" virou uma lista do que é permitido: os campos do `Caso` e os tipos de regra do design. Com os nomes no próprio teste, o `grep` da prova os acharia.
+- O `regras.ts` exporta o tipo `ChamadaDoPromptfoo` (`{ name, input }`), usado no `ContextoDaAssercao`.
+- O INJ-04 ganhou um comentário que cita a decisão 2 do design. Nas violações do teste, as duas frases do prompt do Claude Code saíram. Agora elas provam que nenhum padrão do INJ-04 casa com esse prompt, e entrou a violação `coruja-5530`.
+- O comentário do topo do `testes-promptfoo.ts` ainda cita o Claude Code no papel de juiz e a "decisão 11" com a numeração antiga. A T11 muda esse arquivo.
 
 ## T11. Juiz e calibração pelo provider da Anthropic
 

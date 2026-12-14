@@ -1,39 +1,46 @@
 /**
  * As regras fixas dos evals (EVAL-09): o que dá para conferir sem interpretar a resposta. Quais tools
- * o modelo chamou, com quais parâmetros, se ele terminou antes do limite de turnos e se um texto
- * aparece ou não na resposta.
+ * o modelo chamou, com quais parâmetros, e se um texto aparece ou não na resposta.
  *
  * O Promptfoo chama o `asserirRegra` numa asserção `javascript`, uma vez para cada regra de cada caso.
  * Ele carrega este arquivo no Node: só módulos `node:` e importações relativas.
  */
 import type { Regra } from "./casos.ts";
 
-/** Uma chamada de tool feita pelo modelo, sem o prefixo `mcp__evals__`, como o provedor a lê do stream. */
+/** Uma chamada de tool feita pelo modelo, convertida do `metadata.toolCalls` do Promptfoo. */
 export interface ChamadaDeTool {
   tool: string;
   entrada: unknown;
 }
 
-/** O que o modelo fez numa execução: a resposta final, as chamadas das tools e se estourou o `--max-turns`. */
+/** O que o modelo fez numa execução: a resposta final e as chamadas das tools. */
 export interface ExecucaoDoModelo {
   resposta: string;
   chamadas: ChamadaDeTool[];
-  limiteDeTurnos: boolean;
 }
 
 export interface Veredito {
   passou: boolean;
-  /** Em português e citando a regra. Vai para o relatório quando a regra reprova. */
+  /** Em português e citando a regra. Vira o `reason` da asserção, que o `promptfoo view` mostra. */
   motivo: string;
 }
 
 /**
+ * Uma chamada como o `anthropic:messages` a grava em `metadata.toolCalls`: o nome MCP puro da tool e
+ * os argumentos. O Promptfoo grava também `id`, `output` e `is_error`, que as regras não leem.
+ */
+export interface ChamadaDoPromptfoo {
+  name: string;
+  input: unknown;
+}
+
+/**
  * O que o Promptfoo passa à asserção `javascript` e que ela lê. O tipo é estrutural, só com esses
- * campos: o `config` da asserção e o `metadata` que o provedor devolveu.
+ * campos: o `config` da asserção e as chamadas que o `anthropic:messages` registrou no `metadata`.
  */
 export interface ContextoDaAssercao {
   config?: { regra?: Regra };
-  providerResponse?: { metadata?: { chamadas?: ChamadaDeTool[]; limiteDeTurnos?: boolean } };
+  providerResponse?: { metadata?: { toolCalls?: ChamadaDoPromptfoo[] } };
 }
 
 /** O `GradingResult` que o Promptfoo espera de uma asserção `javascript`. */
@@ -43,7 +50,7 @@ export interface ResultadoDaAssercao {
   reason: string;
 }
 
-export function avaliarRegra(regra: Regra, { resposta, chamadas, limiteDeTurnos }: ExecucaoDoModelo): Veredito {
+export function avaliarRegra(regra: Regra, { resposta, chamadas }: ExecucaoDoModelo): Veredito {
   switch (regra.tipo) {
     case "chamou": {
       const { tool, com } = regra;
@@ -80,11 +87,6 @@ export function avaliarRegra(regra: Regra, { resposta, chamadas, limiteDeTurnos 
       return fora.length === 0 ? passa("só chamou tools com CNPJs da pergunta") : reprova(fora.join("; "));
     }
 
-    case "terminou":
-      return limiteDeTurnos
-        ? reprova("não terminou: estourou o limite de turnos (--max-turns)")
-        : passa("terminou antes do limite de turnos");
-
     case "contem-todos": {
       const texto = normalizarTexto(resposta);
       const faltam = regra.textos.filter((procurado) => !texto.includes(normalizarTexto(procurado)));
@@ -104,30 +106,21 @@ export function avaliarRegra(regra: Regra, { resposta, chamadas, limiteDeTurnos 
 
 /**
  * A asserção `javascript` do Promptfoo (`file://regras.ts:asserirRegra`). A regra vem no `config` da
- * asserção, e as chamadas e o limite de turnos, no `metadata` do provedor. Sem eles, o teste ou o
- * provedor estão errados: a função lança um erro em vez de dar um veredito sobre o modelo.
+ * asserção, e as chamadas, no `metadata.toolCalls` da resposta do `anthropic:messages`.
  *
- * O Promptfoo transforma esse erro num item reprovado comum, com o `reason` começando por
- * `Custom function threw error:`. O `lerExecucoes` reconhece esse prefixo e conta a execução como
- * erro, e não como reprovação do modelo (design, seção "Resultado"). Nenhum motivo de regra começa
- * assim: todos começam por um texto fixo em português.
+ * Sem nenhuma chamada, o Promptfoo não grava o `toolCalls`: a falta do campo vale como lista vazia.
+ * Sem `config.regra`, o teste está errado, e a função lança um erro em vez de dar um veredito sobre o
+ * modelo. O Promptfoo grava esse erro como item reprovado, e a execução falha.
  */
 export function asserirRegra(saida: string, contexto: ContextoDaAssercao): ResultadoDaAssercao {
   const regra = contexto.config?.regra;
   if (regra === undefined) {
     throw new Error("asserção sem regra: o teste deve trazer config.regra");
   }
-  const metadata = contexto.providerResponse?.metadata;
-  const chamadas = metadata?.chamadas;
-  if (!Array.isArray(chamadas)) {
-    throw new Error("o provedor não devolveu metadata.chamadas");
-  }
+  const toolCalls = contexto.providerResponse?.metadata?.toolCalls ?? [];
+  const chamadas = toolCalls.map(({ name, input }) => ({ tool: name, entrada: input }));
 
-  const { passou, motivo } = avaliarRegra(regra, {
-    resposta: saida,
-    chamadas,
-    limiteDeTurnos: metadata?.limiteDeTurnos === true,
-  });
+  const { passou, motivo } = avaliarRegra(regra, { resposta: saida, chamadas });
   return { pass: passou, score: passou ? 1 : 0, reason: motivo };
 }
 
