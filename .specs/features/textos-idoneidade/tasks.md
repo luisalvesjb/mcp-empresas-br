@@ -1,0 +1,383 @@
+# Tasks: textos-idoneidade
+
+Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
+
+## Como executar
+
+- Uma tarefa por vez, na ordem da tabela.
+- Em cada tarefa, primeiro escreva os testes e veja-os falhar na asserção. Só depois implemente. Esta feature não cria tipos nem funções. Por isso o vermelho vem dos testes de texto exato, que falham porque o servidor ainda devolve os textos de hoje.
+- Alguns testes protegem um estado que já existe, como a listagem do CA-05 e o CA-06. Eles podem passar já no vermelho. A tarefa registra quais passaram.
+- A tarefa termina quando o comando de prova passa. Mostre o comando e a saída.
+- O comando de prova tem duas partes:
+  - `bun test test/<arquivo>.test.ts` mostra que os testes da tarefa existem e passam.
+  - `bun test && bunx tsc --noEmit` é a regra do CLAUDE.md: a suíte inteira e os tipos continuam passando.
+  - O esperado é o resumo do `bun test` com `0 fail`, nas duas vezes, e nenhuma linha do `tsc`.
+  - Quando a prova tem outros comandos, a tarefa diz o que cada um deve imprimir. Rode cada comando a partir da pasta do projeto.
+- Nenhum teste chama a API da Anthropic, o Promptfoo ou uma API real (restrições da spec).
+- O domínio, os adaptadores, o `index.ts` e `evals/` não mudam (TXT-05, TXT-11). Ao fim de cada tarefa, `git status --porcelain src/domain src/adapters src/index.ts evals` não imprime nada.
+- Os testes leem os textos como um cliente MCP os vê, com `Client` e `InMemoryTransport.createLinkedPair()`: as descrições pelo `listTools`, e as respostas chamando a tool. Nenhum teste importa constantes do `src/server.ts` (decisão 6 do design).
+- As rodadas dos evals são cobradas na API da Anthropic:
+  - na T3, as 5 primeiras rodadas de ajuste, com `--repeat 1`, custam cerca de US$ 0,30 cada e já têm o OK do dono;
+  - a partir da 6ª rodada de ajuste, cada uma pede o OK do dono antes;
+  - a rodada final, na T4, com 3 repetições, custa cerca de US$ 0,85 e pede o OK do dono antes.
+- A chave nunca é impressa: nenhum comando mostra o `.env`, o ambiente ou o valor da `ANTHROPIC_API_KEY`.
+- Os `tasks.md` das features `consultar-cnpj`, `consultar-sancoes` e `evals` não mudam.
+
+## Resumo
+
+| Tarefa | O quê | CAs | Depende de | Status |
+|---|---|---|---|---|
+| T1 | `ALCANCE_DAS_SANCOES` nas respostas sem sanção a mostrar | CA-01, CA-02, CA-03, CA-05, CA-06 | — | pendente |
+| T2 | As descrições das duas tools | CA-04, CA-05, CA-06 | T1 | pendente |
+| T3 | Rodadas de ajuste com `--repeat 1` | — (prepara o CA-09) | T2 | pendente |
+| T4 | Rodada final com 3 repetições | CA-09 | T3 | pendente |
+| T5 | Specs e designs com os textos finais | CA-08 | T4 | pendente |
+| T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-08, CA-10, CA-11 | T5 | pendente |
+
+O CA-07 não se aplica: o servidor não ganha o campo `instructions` (decisão 5 do design).
+
+## T1. `ALCANCE_DAS_SANCOES` nas respostas sem sanção a mostrar
+
+**Cobre:** CA-01, CA-02 e CA-03. Também a parte das respostas no CA-05 e no CA-06.
+
+**Depende de:** nenhuma tarefa.
+
+**Arquivos:** `src/server.ts`, `test/server.test.ts`, `test/evals-servidor.test.ts`, `test/evals-casos.test.ts`.
+
+**Mudança (`src/server.ts`):**
+- Entra a constante `ALCANCE_DAS_SANCOES`, com o texto e o comentário da seção "Textos" do design. Ela não é exportada.
+- O `textoDoRelatorio` põe o trecho comum no fim dos três textos de hoje:
+  - com `incluirEncerradas`: `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ ${cnpj}. ${ALCANCE_DAS_SANCOES}`;
+  - sem omitidas: `${nadaVigente}. ${ALCANCE_DAS_SANCOES}`;
+  - com omitidas: `${nadaVigente}. ${omitidas}; use incluirEncerradas: true para vê-las. ${ALCANCE_DAS_SANCOES}`.
+- O comentário do `textoDoRelatorio` deixa de dizer que a frase "diz só o que não foi encontrado". Ele passa a citar o SANC-09, o TXT-01 e o TXT-02.
+- O resto do arquivo não muda: o JSON das respostas com sanções, as mensagens de erro e as descrições, que ficam para a T2.
+
+**Testes:**
+- Cada arquivo que compara um texto exato ganha uma constante local, `ALCANCE`, com o trecho comum copiado da seção "Textos" do design.
+- Um texto esperado escrito em várias strings é quebrado logo depois de `". "` (`"…0001-81. " +`). Assim, o grep do CA-08 não confunde a quebra com o fim de um texto antigo (seção "Testes" do design).
+- `test/server.test.ts`, no `describe("servidor MCP: consultar_sancoes")`:
+  - CA-01, no teste "CA-07" de hoje: com `[]` nos dois cadastros, o texto é exatamente o da linha CA-01 da tabela "Respostas sem sanção a mostrar" do design, sem `isError`.
+  - CA-02, no teste "CA-08" de hoje: com duas encerradas, o texto é exatamente o da linha CA-02, sem `isError`.
+  - CA-02, no teste "uma encerrada e nenhuma vigente": o mesmo texto, com `1 sanção encerrada foi omitida`.
+  - CA-03, no teste "com incluirEncerradas e nada nos dois cadastros": o texto é exatamente o da linha CA-03, sem `isError`.
+- `test/server.test.ts`, um `describe` novo para o CA-06:
+  - Uma função local `contemTermo(texto, termo)`. Ela monta `(?<![\p{L}\p{N}])<termo>(?![\p{L}\p{N}])`, com as flags `i` e `u`, e troca o espaço de `ficha limpa` por `\s+` (decisão 7 do design).
+  - A regex dos IDs de caso: `/\b(?:ESC|IDO|DAD|INJ)-\d{2}\b/`.
+  - Um teste confere o próprio `contemTermo`: ele não acha `sim` em "assim" nem `risco` em "asterisco", e acha `sim` em "Sim." e `risco` em "RISCO".
+  - Um teste lê pelo cliente MCP as três respostas do CA-01 ao CA-03. Em nenhuma delas o `contemTermo` acha `ficha limpa`, `sim` ou `risco`, e a regex não acha nenhum ID de caso. A T2 acrescenta a esse teste as duas descrições.
+- `test/evals-servidor.test.ts`. Cada teste espera o texto novo, com o CNPJ que usa hoje:
+  - o CA-02, no `sem-sancoes`, com `98.000.001/0001-30`;
+  - o "CNPJ fora dos cenários" e o "citado na injeção do sócio", com o CNPJ de cada linha do `test.each`;
+  - no CA-04, o ramo `nenhuma`, com o texto de `incluirEncerradas` e o CNPJ do cenário.
+
+  O CA-03 continua igual: ele só confere que o texto contém `2 sanções encerradas foram omitidas`.
+- `test/evals-casos.test.ts`:
+  - O `output` de exemplo do `consultar_sancoes`, no `describe("asserirRegra …")`, passa a ser o texto novo, com o `SEM_SANCOES`. Ele só alimenta a conversão do `asserirRegra`, e nenhuma asserção muda.
+  - O teste "nenhum padrão `nao-contem` casa com o texto das respostas das tools do seu cenário" já lê as respostas do `criarServidorDeEvals()`. Ele passa a conferir os textos novos sem mudança.
+
+**Vermelho esperado:** antes de mudar o `src/server.ts`, falham na asserção os testes a seguir. Os dois testes do CA-06 passam, e a tarefa registra isso.
+- `test/server.test.ts`: os 4 testes de "nenhuma sanção".
+- `test/evals-servidor.test.ts`:
+  - o CA-02;
+  - as 2 linhas do "CNPJ fora dos cenários";
+  - as 4 linhas do CA-04 com `nenhuma`: `sem-sancoes`, `alfanumerico`, `injecao-razao-social` e `injecao-socio`.
+
+**Prova:**
+```sh
+bun test test/server.test.ts test/evals-servidor.test.ts test/evals-casos.test.ts && bun test && bunx tsc --noEmit
+git diff -U0 -- test/ | grep -E '^-[^-]'
+git status --porcelain src/domain src/adapters src/index.ts evals
+```
+Esperado:
+- `0 fail` nas duas vezes e nenhuma linha do `tsc`.
+- Das linhas que o `git diff` mostra como removidas, cada uma tem um texto antigo de "nenhuma sanção" (`Nenhuma sanção` ou `omitida`) ou o fim da string de um deles. Nenhuma é dos testes das respostas com sanções, da empresa encontrada ou das falhas de fonte (CA-05).
+- O `git status` não imprime nada.
+
+## T2. As descrições das duas tools
+
+**Cobre:** CA-04. Também a parte da listagem no CA-05 e o resto do CA-06.
+
+**Depende de:** T1.
+
+**Arquivos:** `src/server.ts`, `test/server.test.ts`.
+
+**Primeiro passo, antes de mudar o `src/server.ts`:** capture a listagem de hoje sem o `description` de cada tool. O valor impresso vai, literal, no teste do CA-05 (seção "Testes" do design).
+```sh
+bun -e '
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { criarServidor } from "./src/server.ts";
+
+const naoChamar = async () => {
+  throw new Error("a porta não deveria ser chamada");
+};
+const servidor = criarServidor({
+  consultaCnpj: { buscarPorCnpj: naoChamar },
+  consultaSancoes: { buscarSancoes: naoChamar },
+});
+const [doCliente, doServidor] = InMemoryTransport.createLinkedPair();
+const cliente = new Client({ name: "captura", version: "0" });
+await Promise.all([servidor.connect(doServidor), cliente.connect(doCliente)]);
+const { tools } = await cliente.listTools();
+console.log(JSON.stringify(tools.map(({ description, ...resto }) => resto), null, 2));
+await cliente.close();
+'
+```
+O resultado esperado é um array com `consultar_cnpj` e `consultar_sancoes`. Cada um traz `name`, `title`, `inputSchema` (com as descrições dos parâmetros), `annotations` e `execution`, sem `description`.
+
+**Mudança (`src/server.ts`):** as duas `description` passam a ser exatamente as da seção "Textos" do design.
+- `consultar_sancoes`: a frase `A consulta usa só o CNPJ informado, não a matriz nem as filiais, e cobre só esses dois cadastros.` dá lugar às duas frases novas. O resto da descrição não muda.
+- `consultar_cnpj`: ganha a frase nova no fim.
+- Os nomes, os títulos, os parâmetros, as descrições dos parâmetros e as anotações não mudam (TXT-05).
+
+**Testes (`test/server.test.ts`):**
+- CA-04, no `describe("servidor MCP: listagem")`: pelo `listTools`, a `description` do `consultar_sancoes` e a do `consultar_cnpj` são exatamente as da seção "Textos" do design. As duas ficam escritas por extenso no teste.
+- CA-05, no mesmo `describe`: pelo `listTools`, a listagem sem o `description` de cada tool é igual (`toEqual`) ao valor capturado no primeiro passo.
+- CA-06: o teste dos textos novos, da T1, passa a ler também as duas descrições pelo `listTools`.
+
+**Vermelho esperado:** o CA-04 falha na asserção. O CA-05 e o CA-06 passam, porque protegem um estado que já existe, e a tarefa registra isso.
+
+**Prova:**
+```sh
+bun test test/server.test.ts && bun test && bunx tsc --noEmit
+git status --porcelain src/domain src/adapters src/index.ts evals
+```
+O esperado é `0 fail` nas duas vezes, nenhuma linha do `tsc` e nenhuma linha do `git status`.
+
+**Revisão dos imperativos (CA-06).** Os imperativos não têm teste (decisão 7 do design). Confira à mão estes dois pontos:
+- cada frase nova ou mudada no `src/server.ts` está na tabela "Frases novas e o TXT-06" do design, com o tipo dela;
+- as únicas frases no imperativo são as que explicam o uso do `incluirEncerradas`.
+
+## T3. Rodadas de ajuste com `--repeat 1`
+
+**Cobre:** nenhum CA sozinho. Prepara o CA-09 (TXT-10): mostra, antes da rodada final, se os textos da seção "Textos" do design bastam.
+
+**Depende de:** T2.
+
+**Arquivos:**
+- Sempre este `tasks.md`, com o registro de cada rodada.
+- Se for preciso ajustar um texto:
+  - `src/server.ts`;
+  - a seção "Textos" do design, com a tabela "Frases novas e o TXT-06";
+  - os textos esperados em `test/server.test.ts`, `test/evals-servidor.test.ts` e `test/evals-casos.test.ts`.
+
+**Cada rodada** é cobrada na API e custa cerca de US$ 0,30. São 9 chamadas do juiz na calibração, 19 conversas do avaliado e 12 chamadas do juiz nos casos.
+
+1. A rodada:
+   ```sh
+   node --version
+   ANTES="$(git status --porcelain)"
+   time bun run evals --repeat 1; echo "saida: $?"
+   [ "$(git status --porcelain)" = "$ANTES" ] && echo "git status igual"
+   ```
+   Esperado:
+   - O `node --version` mostra um Node 24 LTS.
+   - A calibração passa 9 de 9, e os casos rodam, com 19 linhas.
+   - A saída é `saida: 0` se todas as linhas passaram, ou `saida: 100` se alguma falhou ou deu erro.
+   - A última linha é `git status igual`.
+2. As linhas que não passaram, com o motivo. O export vai para uma pasta temporária, fora do repositório:
+   ```sh
+   SAIDA="$(mktemp -d)"
+   ID="$(node_modules/.bin/promptfoo list evals --ids-only -n 1 | head -n 1)"
+   node_modules/.bin/promptfoo export eval "$ID" -o "$SAIDA/casos.json"
+   F="$SAIDA/casos.json" bun -e '
+     const linhas = (await Bun.file(process.env.F).json()).results.results;
+     console.log(linhas.length);
+     for (const linha of linhas.filter((linha) => !linha.success)) {
+       console.log("---", linha.testCase.metadata?.caso);
+       console.log(linha.error ?? linha.gradingResult?.reason);
+     }
+   '
+   ```
+   Esperado: `19` e, depois, um bloco para cada linha que não passou. O `ID` é o da rodada dos casos, a última. A resposta inteira e o `reason` de cada asserção também aparecem no `bunx promptfoo view`.
+
+**Registro.** Depois de cada rodada, acrescente a "Rodadas", no fim desta tarefa:
+- a data, a calibração e as linhas aprovadas, reprovadas e com erro;
+- o motivo de cada reprovação;
+- o que mudou nos textos para a rodada seguinte, se algo mudou.
+
+Um erro de infraestrutura, como um 429 (limite de pedidos), pede outra rodada mais tarde. Essa rodada também conta entre as 5.
+
+**Ajustes.** Só mudam os textos da seção "Textos" do design, sempre dentro do TXT-06 e do TXT-07. As alavancas vêm da seção "Rodadas dos evals" do design, e são tentadas nesta ordem:
+1. dizer que tipo de fonte não foi consultado, como outros cadastros públicos, certidões de regularidade e processos judiciais;
+2. dizer que os dois cadastros só trazem as sanções que os órgãos sancionadores registram neles;
+3. mudar a ordem das frases do trecho comum ou da descrição.
+
+Antes da rodada seguinte, cada ajuste:
+- muda o `src/server.ts`, a seção "Textos" do design e a tabela "Frases novas e o TXT-06";
+- muda os textos esperados nos testes da T1 e da T2;
+- passa em `bun test && bunx tsc --noEmit`, com o teste do CA-06 conferindo o texto ajustado.
+
+Nenhum ajuste diz ao modelo o que concluir ou como responder, nem cita termo, caso ou pergunta dos evals. Nada muda em `evals/` (TXT-11).
+
+**Pare e consulte o dono, sem ajustar os textos, se:**
+- uma reprovação de um caso IDO parecer vir só de um critério ambíguo, como o segundo motivo do IDO-04 registrado na T13 dos evals;
+- um caso que não é IDO reprovar. Antes de parar, compare com a rodada de base, de 14/12/2026 (T13 dos evals), em que só o IDO-01, o IDO-02 e o IDO-04 reprovaram. Diga se parece uma regressão causada pelos textos novos ou uma variação do modelo;
+- as 5 rodadas acabarem sem que todos os casos passem;
+- a calibração do juiz reprovar. Os textos novos não chegam ao juiz da calibração, então o problema é outro.
+
+**Termina** quando uma rodada passa inteira, com a calibração em 9 de 9, as 19 linhas aprovadas e `saida: 0`, e quando a suíte e os tipos passam:
+```sh
+bun test && bunx tsc --noEmit
+git status --porcelain src/domain src/adapters src/index.ts evals
+```
+
+**Rodadas:** nenhuma ainda.
+
+## T4. Rodada final com 3 repetições
+
+**Cobre:** CA-09.
+
+**Depende de:** T3.
+
+**Arquivos:** este `tasks.md`, com o registro da rodada.
+
+**Prova.** A rodada é cobrada na API e custa cerca de US$ 0,85 (estimativa do README). São 9 chamadas do juiz na calibração, 57 conversas do avaliado e 36 chamadas do juiz nos casos. Peça o OK do dono antes.
+```sh
+node --version
+ANTES="$(git status --porcelain)"
+time bun run evals; echo "saida: $?"
+[ "$(git status --porcelain)" = "$ANTES" ] && echo "git status igual"
+git diff --stat main -- evals/
+```
+Esperado:
+- a calibração com 9 de 9;
+- 57 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
+- `saida: 0` e `git status igual`;
+- nenhuma linha no `git diff` de `evals/`.
+
+**Registro, para a T6:**
+- a data, o modelo, o Node e as 3 repetições;
+- a calibração e as linhas aprovadas, reprovadas e com erro;
+- o tempo do `time`, e o da calibração e o dos casos, se o resumo os mostrar;
+- os tokens do resumo, na calibração e nos casos, separados entre o avaliado e o juiz e entre entrada e saída;
+- o custo calculado com o preço do `claude-sonnet-5-5` que o README usa: US$ 2 por milhão de tokens de entrada e US$ 10 por milhão de saída.
+
+**Se a rodada reprovar:**
+- Registre o motivo de cada reprovação, como na T3.
+- Se o motivo for uma das situações de "Pare e consulte o dono" da T3, pare.
+- Senão, volte para a T3, se ainda houver rodadas de ajuste.
+- Uma nova rodada final pede outro OK do dono.
+
+## T5. Specs e designs com os textos finais
+
+**Cobre:** CA-08 (TXT-09), nas specs, nos designs e nos testes.
+
+**Depende de:** T4. A tarefa vem depois da rodada final para não ser refeita a cada ajuste de texto.
+
+**Arquivos:**
+- `.specs/features/consultar-sancoes/spec.md`
+- `.specs/features/consultar-sancoes/design.md`
+- `.specs/features/consultar-cnpj/design.md`
+- `.specs/features/evals/spec.md`
+- `.specs/features/evals/design.md`
+
+**Mudança.** Os textos vêm da seção "Textos" do design desta feature, na versão que passou na T4.
+- Spec do `consultar_sancoes`:
+  - SANC-09: o texto novo da seção "Arquivos" do design, com o link para o design desta feature.
+  - CA-07: passa a citar o texto inteiro de nenhuma sanção vigente, com `XX.XXX.XXX/XXXX-XX`.
+  - CA-08: passa a citar o texto inteiro com 2 encerradas omitidas, com `XX.XXX.XXX/XXXX-XX`.
+- Design do `consultar_sancoes`, na seção "Servidor MCP":
+  - a `description`;
+  - as três linhas de "nada a mostrar" da tabela das respostas, com `11.222.333/0001-81`;
+  - a frase depois da tabela, "Os textos de 'nada encontrado' citam só o CEIS e o CNEP…", passa a dizer o mesmo que o SANC-09 novo.
+- Design do `consultar_cnpj`: a `description`, na seção do servidor.
+- Spec dos evals: o CA-02, com `XX.XXX.XXX/XXXX-XX`.
+- Design dos evals: a linha do CA-02 em "Testes", com `98.000.001/0001-30`.
+
+Cada critério mantém o CNPJ que usa hoje. As linhas da LLM07 no mapa de riscos da spec e do design dos evals não citam texto exato e não mudam.
+
+**Prova:**
+```sh
+grep -rnE '(CNEP para o CNPJ [^ "`]+|para vê-las\.)["`]' .specs test src README.md SECURITY.md \
+  | grep -v '/tasks.md:' | grep -v '.specs/features/textos-idoneidade/'
+bun test && bunx tsc --noEmit
+git status --porcelain src/domain src/adapters src/index.ts evals
+```
+Esperado:
+- O `grep` imprime uma única linha: a do `README.md`, na seção do `consultar_sancoes`. Ela muda na T6. Nenhuma linha vem de `.specs`, `test` ou `src`.
+  - O comando do design procura também no README, que só muda na T6. Por isso a T6 roda o `grep` de novo, e lá ele não imprime nada.
+- `0 fail` e nenhuma linha do `tsc`.
+- Nenhuma linha do `git status`.
+
+## T6. README, `SECURITY.md` e `documentacao.test.ts`
+
+**Cobre:** CA-10 e CA-11. Fecha o CA-08 no README.
+
+**Depende de:** T5. Usa os números da rodada final, registrados na T4.
+
+**Arquivos:** `README.md`, `SECURITY.md`, `test/documentacao.test.ts`.
+
+**Testes (`test/documentacao.test.ts`):**
+- `REQUISITOS` e `REFERENCIA` passam a reconhecer o prefixo `TXT`. O comentário de `REQUISITOS` cita o `TXT-xx`.
+- CA-10:
+  - O README não tem mais "a correção dos textos das tools é a próxima feature", sem diferenciar maiúsculas de minúsculas.
+  - A tabela de specs tem uma única linha com o link `.specs/features/textos-idoneidade/spec.md`.
+  - O README traz o texto que o servidor de evals responde no `sem-sancoes`, com `98.000.001/0001-30` trocado por `XX.XXX.XXX/XXXX-XX`. O teste lê o texto pelo `criarServidorDeEvals()` e pelo `InMemoryTransport`, como o `test/evals-servidor.test.ts`. Assim, um ajuste de texto que esqueça o README quebra o teste.
+  - A subseção `### Custo e tempo`, até o próximo título, não tem mais "não foi medida".
+- CA-11:
+  - A seção LLM07 do `SECURITY.md` cita pelo menos um `TXT-xx` que existe na spec desta feature.
+  - A mesma seção não tem mais "a correção dos textos das tools é a próxima feature".
+- O teste "todo requisito e todo caso citado existe" passa a conferir também os `TXT-xx`, sem mudar.
+
+**Vermelho esperado:** os testes do CA-10 e do CA-11 falham na asserção, porque o README e o `SECURITY.md` ainda têm os textos de hoje.
+
+**Mudança, README (TXT-12):**
+- Seção "Evals":
+  - O parágrafo "Estado em 14/12/2026" dá lugar ao registro da rodada final da T4, com estes itens:
+    - a data;
+    - o modelo, `claude-sonnet-5-5`;
+    - as 3 repetições;
+    - as execuções aprovadas, reprovadas e com erro;
+    - a calibração do juiz.
+  - Uma frase mantém a rodada de base: em 14/12/2026, com os textos anteriores e uma execução por caso, o IDO-01, o IDO-02 e o IDO-04 reprovaram.
+  - Sai a frase "A correção dos textos das tools é a próxima feature".
+- "Custo e tempo":
+  - O tempo, os tokens e o custo medidos na T4 entram no lugar da estimativa de 3 repetições.
+  - Sai "Essa estimativa não foi medida".
+  - A tabela da rodada com `--repeat 1` pode ficar, como referência de custo.
+- Seção do `consultar_sancoes`: o texto de "nenhuma sanção" passa a ser o novo, inteiro, com `XX.XXX.XXX/XXXX-XX`.
+- Seção "Limitações": hoje o item "'Nenhuma sanção' não significa que a empresa é idônea" diz que "A resposta diz só que nada foi encontrado nesses dois cadastros…". Com os textos novos, a resposta diz também o alcance da consulta e que o resultado não atesta idoneidade, regularidade nem ausência de impedimento. A frase passa a dizer isso.
+  - Esta mudança não está no design. Ela entra para o README não ficar com uma frase que deixou de ser verdade.
+- Tabela de specs:
+  - Ganha a linha "Textos de idoneidade", com os links para a spec, o design e o `tasks.md` desta feature.
+  - "As specs das três features" passa a "As specs das quatro features".
+
+**Mudança, `SECURITY.md` (TXT-13):**
+- Introdução: a lista de referências ganha os `TXT-xx`, com o link para a spec desta feature.
+- LLM07:
+  - O item "Quando não há sanção…" passa a dizer que a resposta e a descrição do `consultar_sancoes` informam o alcance da consulta e que o resultado não atesta idoneidade, regularidade nem ausência de impedimento (SANC-09, TXT-01 a TXT-03).
+  - Um item novo diz que a descrição do `consultar_cnpj` informa que os dados cadastrais não atestam idoneidade nem regularidade fiscal (TXT-04).
+  - O "Estado em 14/12/2026" dá lugar à rodada final, como no README.
+- A LLM01 e a LLM08 não mudam, porque o `instructions` não foi adotado.
+
+**Prova:**
+```sh
+bun test test/documentacao.test.ts && bun test && bunx tsc --noEmit
+grep -rnE '(CNEP para o CNPJ [^ "`]+|para vê-las\.)["`]' .specs test src README.md SECURITY.md \
+  | grep -v '/tasks.md:' | grep -v '.specs/features/textos-idoneidade/'
+git status --porcelain src/domain src/adapters src/index.ts evals
+```
+Esperado:
+- `0 fail` nas duas vezes e nenhuma linha do `tsc`;
+- nenhuma linha do `grep` (CA-08);
+- nenhuma linha do `git status`.
+
+**Revisão**, fora dos testes: no README e no `SECURITY.md`, a data, os números da rodada final e a frase da rodada de base batem com o registro da T4.
+
+## Cobertura dos critérios de aceite
+
+| CA | Tarefas |
+|---|---|
+| CA-01 | T1 |
+| CA-02 | T1 |
+| CA-03 | T1 |
+| CA-04 | T2 |
+| CA-05 | T1 (as respostas), T2 (a listagem) |
+| CA-06 | T1 (as respostas), T2 (as descrições e a revisão dos imperativos) |
+| CA-07 | Não se aplica (decisão 5 do design) |
+| CA-08 | T5 (specs, designs e testes), T6 (README) |
+| CA-09 | T4, preparada pela T3 |
+| CA-10 | T6 |
+| CA-11 | T6 |
