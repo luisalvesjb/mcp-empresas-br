@@ -28,7 +28,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | Tarefa | O quê | CAs | Depende de | Status |
 |---|---|---|---|---|
 | T1 | `ALCANCE_DAS_SANCOES` nas respostas sem sanção a mostrar | CA-01, CA-02, CA-03, CA-05, CA-06 | — | feita |
-| T2 | As descrições das duas tools | CA-04, CA-05, CA-06 | T1 | pendente |
+| T2 | As descrições das duas tools | CA-04, CA-05, CA-06 | T1 | feita |
 | T3 | Rodadas de ajuste com `--repeat 1` | — (prepara o CA-09) | T2 | pendente |
 | T4 | Rodada final com 3 repetições | CA-09 | T3 | pendente |
 | T5 | Specs e designs com os textos finais | CA-08 | T4 | pendente |
@@ -154,6 +154,15 @@ O esperado é `0 fail` nas duas vezes, nenhuma linha do `tsc` e nenhuma linha do
 **Revisão dos imperativos (CA-06).** Os imperativos não têm teste (decisão 7 do design). Confira à mão estes dois pontos:
 - cada frase nova ou mudada no `src/server.ts` está na tabela "Frases novas e o TXT-06" do design, com o tipo dela;
 - as únicas frases no imperativo são as que explicam o uso do `incluirEncerradas`.
+
+**Feita (15/12/2026).** Além do previsto:
+- A captura do primeiro passo deu o resultado esperado: as duas tools, cada uma com `name`, `title`, `inputSchema`, `annotations` e `execution`, sem `description`. O valor está, literal, no teste do CA-05.
+- No vermelho, só o CA-04 falhou, na asserção, com as duas descrições diferentes. O CA-05 e o teste do CA-06 que lê os textos já passavam, porque protegem um estado que já existia.
+- Os nomes dos testes do CA-04 e do CA-05 dizem "de textos-idoneidade". O `test/server.test.ts` já tem um CA-04 e um CA-05, que são do `consultar_sancoes`.
+- O CA-04 compara as duas descrições num único `toEqual`, num objeto indexado pelo nome da tool. Assim, uma falha mostra as duas diferenças.
+- No CA-05, o campo `cnpj` e as anotações, que se repetem nas duas tools, ficam em constantes locais do teste. Os valores continuam literais, sem importar nada do `src/server.ts` (decisão 6 do design).
+- O teste do CA-06 mudou de nome, para "as respostas sem sanção a mostrar e as descrições das tools não citam os termos nem um ID de caso". Ele confere também que as duas tools aparecem na listagem e que cada descrição começa com "Consulta", para não passar à toa.
+- Revisão dos imperativos: as três frases novas das descrições estão na tabela "Frases novas e o TXT-06" do design, como fatos. As únicas frases no imperativo são "Use incluirEncerradas para ver também as encerradas." e "use incluirEncerradas: true para vê-las", que já existiam. O "Tente de novo." das mensagens de erro não mudou.
 
 ## T3. Rodadas de ajuste com `--repeat 1`
 

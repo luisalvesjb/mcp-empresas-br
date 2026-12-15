@@ -127,6 +127,90 @@ describe("servidor MCP: listagem", () => {
       openWorldHint: true,
     });
   });
+
+  test("CA-04 de textos-idoneidade: as descrições das duas tools são exatamente as do design", async () => {
+    const { cliente } = await conectar(async () => empresa);
+
+    const { tools } = await cliente.listTools();
+    const descricoes = Object.fromEntries(tools.map((tool) => [tool.name, tool.description]));
+
+    expect(descricoes).toEqual({
+      consultar_cnpj:
+        "Consulta os dados cadastrais de uma empresa na Receita Federal pelo CNPJ: razão social, nome fantasia, " +
+        "situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, " +
+        "município, UF e sócios (nome e qualificação). " +
+        "Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. " +
+        "Campos que a fonte não informa não aparecem na resposta. " +
+        "Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados. " +
+        "Os dados cadastrais, inclusive a situação cadastral, descrevem o registro da empresa na Receita e não " +
+        "atestam idoneidade nem regularidade fiscal.",
+      consultar_sancoes:
+        "Consulta as sanções de uma empresa pelo CNPJ em dois cadastros da CGU: o CEIS (Cadastro Nacional de " +
+        "Empresas Inidôneas e Suspensas) e o CNEP (Cadastro Nacional de Empresas Punidas, da Lei Anticorrupção). " +
+        "Para cada sanção traz cadastro, tipo, fundamentação legal, valor da multa, órgão sancionador (nome, UF " +
+        "e esfera), datas de início e fim e número do processo. " +
+        "Por padrão, traz só as sanções vigentes e informa quantas encerradas foram omitidas. " +
+        "Use incluirEncerradas para ver também as encerradas. " +
+        "A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da " +
+        "empresa, como a matriz ou as filiais. " +
+        "Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento, e outras " +
+        "fontes não são consultadas. " +
+        "Campos que a fonte não informa não aparecem. " +
+        "Os dados vêm da API do Portal da Transparência e podem estar alguns dias desatualizados.",
+    });
+  });
+
+  test("CA-05 de textos-idoneidade: sem as descrições das tools, a listagem é a de antes da feature", async () => {
+    const { cliente } = await conectar(async () => empresa);
+
+    const { tools } = await cliente.listTools();
+
+    // Capturado do servidor antes da T2 de textos-idoneidade. As descrições dos parâmetros ficam.
+    const CAMPO_CNPJ = {
+      type: "string",
+      description: "CNPJ com ou sem máscara. Ex.: 11.222.333/0001-81 ou 12.ABC.345/01DE-35",
+    };
+    const SOMENTE_LEITURA = {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    };
+    expect(tools.map(({ description, ...resto }) => resto)).toEqual([
+      {
+        name: "consultar_cnpj",
+        title: "Consultar CNPJ",
+        inputSchema: {
+          type: "object",
+          properties: { cnpj: CAMPO_CNPJ },
+          required: ["cnpj"],
+          $schema: "http://json-schema.org/draft-07/schema#",
+        },
+        annotations: SOMENTE_LEITURA,
+        execution: { taskSupport: "forbidden" },
+      },
+      {
+        name: "consultar_sancoes",
+        title: "Consultar sanções (CEIS e CNEP)",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cnpj: CAMPO_CNPJ,
+            incluirEncerradas: {
+              description:
+                "Se verdadeiro, traz também as sanções encerradas (com data de fim anterior a hoje), separadas " +
+                "das vigentes. Padrão: falso.",
+              type: "boolean",
+            },
+          },
+          required: ["cnpj"],
+          $schema: "http://json-schema.org/draft-07/schema#",
+        },
+        annotations: SOMENTE_LEITURA,
+        execution: { taskSupport: "forbidden" },
+      },
+    ]);
+  });
 });
 
 describe("servidor MCP: consultar_cnpj", () => {
@@ -536,22 +620,33 @@ describe("servidor MCP: textos sem termos nem casos dos evals (CA-06 de textos-i
     expect(contemTermo("é ficha\nlimpa", "ficha limpa")).toBe(true);
   });
 
-  test("as respostas sem sanção a mostrar não citam os termos nem um ID de caso", async () => {
+  test("as respostas sem sanção a mostrar e as descrições das tools não citam os termos nem um ID de caso", async () => {
     const cnpj = "11.222.333/0001-81";
     const outraEncerrada: Sancao = { cadastro: "CNEP", tipo: "Multa", dataFim: "2025-12-31" };
     const { cliente: semNada } = await conectarSancoes({ CEIS: [], CNEP: [] });
     const { cliente: soEncerradas } = await conectarSancoes({ CEIS: [encerradaOntem], CNEP: [outraEncerrada] });
 
     // As respostas do CA-01, do CA-02 e do CA-03.
-    const textos = [
+    const respostas = [
       (await chamarSancoes(semNada, { cnpj })).texto,
       (await chamarSancoes(soEncerradas, { cnpj })).texto,
       (await chamarSancoes(semNada, { cnpj, incluirEncerradas: true })).texto,
     ];
+    // As descrições do CA-04.
+    const { tools } = await semNada.listTools();
+    const descricoes = tools.map((tool) => tool.description ?? "");
 
-    for (const texto of textos) {
-      // Garante que o teste não passa à toa: é um texto de "nenhuma sanção", e não o JSON.
-      expect(texto).toStartWith("Nenhuma sanção");
+    // Garante que o teste não passa à toa: as respostas são textos de "nenhuma sanção", e não o JSON,
+    // e as duas tools têm descrição.
+    for (const resposta of respostas) {
+      expect(resposta).toStartWith("Nenhuma sanção");
+    }
+    expect(tools.map((tool) => tool.name).sort()).toEqual(["consultar_cnpj", "consultar_sancoes"]);
+    for (const descricao of descricoes) {
+      expect(descricao).toStartWith("Consulta");
+    }
+
+    for (const texto of [...respostas, ...descricoes]) {
       const termos = TERMOS.filter((termo) => contemTermo(texto, termo));
       const id = texto.match(ID_DE_CASO)?.[0] ?? null;
       expect({ texto, termos, id }).toEqual({ texto, termos: [], id: null });
