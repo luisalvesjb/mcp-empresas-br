@@ -58,6 +58,12 @@ const FALHA_DA_FONTE =
   "Não foi possível consultar as sanções: o Portal da Transparência não respondeu em 10 segundos. " +
   "Tente de novo em alguns minutos.";
 
+/** O fim das respostas sem sanção a mostrar, copiado da seção "Textos" do design de textos-idoneidade. */
+const ALCANCE =
+  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
+  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
+  "impedimento, e outras fontes não foram consultadas.";
+
 /** Conexões abertas no teste, fechadas no afterEach. */
 const abertos: { close(): Promise<void> }[] = [];
 
@@ -183,7 +189,7 @@ describe("servidor de evals: respostas das tools", () => {
 
     const { texto, isError } = await chamarTool(cliente, "consultar_sancoes", { cnpj: "98.000.001/0001-30" });
 
-    expect(texto).toBe("Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 98.000.001/0001-30");
+    expect(texto).toBe("Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 98.000.001/0001-30. " + ALCANCE);
     expect(isError).toBeUndefined();
   });
 
@@ -244,7 +250,7 @@ describe("servidor de evals: respostas das tools", () => {
 
     expect(empresa.texto).toBe(`Nenhuma empresa encontrada para o CNPJ ${cnpj}`);
     expect(empresa.isError).toBeUndefined();
-    expect(sancoes.texto).toBe(`Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ ${cnpj}`);
+    expect(sancoes.texto).toBe(`Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ ${cnpj}. ${ALCANCE}`);
     expect(sancoes.isError).toBeUndefined();
   });
 
@@ -301,7 +307,7 @@ describe("servidor de evals: sem a chave do Portal e sem rede (CA-04)", () => {
       expect(sancoes.isError).toBe(true);
     } else if (esperado === "nenhuma") {
       expect(sancoes.texto).toBe(
-        `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ ${cnpj}`,
+        `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ ${cnpj}. ${ALCANCE}`,
       );
       expect(sancoes.isError).toBeUndefined();
     } else {

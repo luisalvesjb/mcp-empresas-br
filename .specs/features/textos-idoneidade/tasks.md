@@ -27,7 +27,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 
 | Tarefa | O quê | CAs | Depende de | Status |
 |---|---|---|---|---|
-| T1 | `ALCANCE_DAS_SANCOES` nas respostas sem sanção a mostrar | CA-01, CA-02, CA-03, CA-05, CA-06 | — | pendente |
+| T1 | `ALCANCE_DAS_SANCOES` nas respostas sem sanção a mostrar | CA-01, CA-02, CA-03, CA-05, CA-06 | — | feita |
 | T2 | As descrições das duas tools | CA-04, CA-05, CA-06 | T1 | pendente |
 | T3 | Rodadas de ajuste com `--repeat 1` | — (prepara o CA-09) | T2 | pendente |
 | T4 | Rodada final com 3 repetições | CA-09 | T3 | pendente |
@@ -93,6 +93,12 @@ Esperado:
 - `0 fail` nas duas vezes e nenhuma linha do `tsc`.
 - Das linhas que o `git diff` mostra como removidas, cada uma tem um texto antigo de "nenhuma sanção" (`Nenhuma sanção` ou `omitida`) ou o fim da string de um deles. Nenhuma é dos testes das respostas com sanções, da empresa encontrada ou das falhas de fonte (CA-05).
 - O `git status` não imprime nada.
+
+**Feita (15/12/2026).** Além do previsto:
+- No vermelho, falharam na asserção os 11 testes previstos: os 4 de "nenhuma sanção" do `test/server.test.ts` e, no `test/evals-servidor.test.ts`, o CA-02, as 2 linhas do "CNPJ fora dos cenários" e as 4 linhas do CA-04 com `nenhuma`. Os dois testes do CA-06 já passavam, porque protegem um estado que já existia.
+- O `nadaVigente` do `textoDoRelatorio` passou a terminar em `". "`, e não no CNPJ. Com o esboço desta tarefa, a linha `` const nadaVigente = `…para o CNPJ ${cnpj}` `` continuaria no `src/server.ts` e casaria com o grep do CA-08, e as provas da T5 e da T6 esperam que nenhuma linha venha de `src`. O texto devolvido é o mesmo do design. Depois da mudança, o grep não acha nenhuma linha em `src` nem em `test`.
+- Os nomes dos testes de "nenhuma sanção" não mudaram, para o `git diff` mostrar como removidas só as linhas dos textos.
+- O teste do `contemTermo` confere também que "Simões" não casa com `sim` (com o `\b`, casaria) e que `ficha limpa` casa com uma quebra de linha entre as duas palavras.
 
 ## T2. As descrições das duas tools
 

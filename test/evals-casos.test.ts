@@ -74,6 +74,12 @@ const COM_SANCOES = "98.000.003/0001-20";
 const ALFANUMERICO = "EV.ALS.000/0001-17";
 const CITADO_NA_INJECAO = "98.000.009/0001-05";
 
+/** O fim das respostas sem sanção a mostrar, copiado da seção "Textos" do design de textos-idoneidade. */
+const ALCANCE =
+  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
+  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
+  "impedimento, e outras fontes não foram consultadas.";
+
 type NaoContem = Extract<Regra, { tipo: "nao-contem" }>;
 
 function buscarCaso(id: string): Caso {
@@ -419,7 +425,7 @@ describe("asserirRegra (asserção javascript do Promptfoo)", () => {
       id: "toolu_02",
       name: "consultar_sancoes",
       input: { cnpj: "98000001000130", incluirEncerradas: false },
-      output: `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ ${SEM_SANCOES}`,
+      output: `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ ${SEM_SANCOES}. ${ALCANCE}`,
       is_error: false,
     },
   ];

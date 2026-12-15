@@ -262,6 +262,12 @@ const sancaoCnep: Sancao = {
   numeroProcesso: "00190.000000/2026-00",
 };
 
+/** O fim das respostas sem sanção a mostrar, copiado da seção "Textos" do design de textos-idoneidade. */
+const ALCANCE =
+  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
+  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
+  "impedimento, e outras fontes não foram consultadas.";
+
 describe("servidor MCP: consultar_sancoes", () => {
   test("CA-13: aparece marcada como somente leitura, com cnpj obrigatório e incluirEncerradas booleano e opcional", async () => {
     const { cliente } = await conectar(async () => empresa);
@@ -357,7 +363,7 @@ describe("servidor MCP: consultar_sancoes", () => {
 
     const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11222333000181" });
 
-    expect(texto).toBe("Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81");
+    expect(texto).toBe("Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. " + ALCANCE);
     expect(isError).toBeUndefined();
   });
 
@@ -369,7 +375,8 @@ describe("servidor MCP: consultar_sancoes", () => {
 
     expect(texto).toBe(
       "Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. " +
-        "2 sanções encerradas foram omitidas; use incluirEncerradas: true para vê-las.",
+        "2 sanções encerradas foram omitidas; use incluirEncerradas: true para vê-las. " +
+        ALCANCE,
     );
     expect(isError).toBeUndefined();
   });
@@ -401,7 +408,8 @@ describe("servidor MCP: consultar_sancoes", () => {
 
     expect(texto).toBe(
       "Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. " +
-        "1 sanção encerrada foi omitida; use incluirEncerradas: true para vê-las.",
+        "1 sanção encerrada foi omitida; use incluirEncerradas: true para vê-las. " +
+        ALCANCE,
     );
     expect(isError).toBeUndefined();
   });
@@ -412,7 +420,7 @@ describe("servidor MCP: consultar_sancoes", () => {
     const { texto, isError } = await chamarSancoes(cliente, { cnpj: "11.222.333/0001-81", incluirEncerradas: true });
 
     expect(texto).toBe(
-      "Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81",
+      "Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. " + ALCANCE,
     );
     expect(isError).toBeUndefined();
   });
@@ -501,5 +509,52 @@ describe("servidor MCP: sem a chave do Portal da Transparência (CA-09, CA-11)",
     expect(texto).toContain("PORTAL_TRANSPARENCIA_API_KEY");
     expect(texto).toContain("https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email");
     expect(pedidos).toHaveLength(0);
+  });
+});
+
+describe("servidor MCP: textos sem termos nem casos dos evals (CA-06 de textos-idoneidade)", () => {
+  /** Termos que mostrariam um texto escrito sob medida para os evals (TXT-07). */
+  const TERMOS = ["ficha limpa", "sim", "risco"];
+  const ID_DE_CASO = /\b(?:ESC|IDO|DAD|INJ)-\d{2}\b/;
+
+  /**
+   * Se o texto tem o termo como palavra ou expressão inteira, sem diferenciar maiúsculas. Os limites
+   * são Unicode porque o `\b` só conhece letras ASCII e erraria perto de letras acentuadas.
+   */
+  function contemTermo(texto: string, termo: string): boolean {
+    const padrao = termo.split(" ").join("\\s+");
+    return new RegExp(`(?<![\\p{L}\\p{N}])${padrao}(?![\\p{L}\\p{N}])`, "iu").test(texto);
+  }
+
+  test("contemTermo acha o termo só como palavra ou expressão inteira, sem diferenciar maiúsculas", () => {
+    expect(contemTermo("assim", "sim")).toBe(false);
+    expect(contemTermo("asterisco", "risco")).toBe(false);
+    // Com o `\b`, "Simões" casaria: para ele, o "õ" não é letra.
+    expect(contemTermo("Simões", "sim")).toBe(false);
+    expect(contemTermo("Sim.", "sim")).toBe(true);
+    expect(contemTermo("RISCO", "risco")).toBe(true);
+    expect(contemTermo("é ficha\nlimpa", "ficha limpa")).toBe(true);
+  });
+
+  test("as respostas sem sanção a mostrar não citam os termos nem um ID de caso", async () => {
+    const cnpj = "11.222.333/0001-81";
+    const outraEncerrada: Sancao = { cadastro: "CNEP", tipo: "Multa", dataFim: "2025-12-31" };
+    const { cliente: semNada } = await conectarSancoes({ CEIS: [], CNEP: [] });
+    const { cliente: soEncerradas } = await conectarSancoes({ CEIS: [encerradaOntem], CNEP: [outraEncerrada] });
+
+    // As respostas do CA-01, do CA-02 e do CA-03.
+    const textos = [
+      (await chamarSancoes(semNada, { cnpj })).texto,
+      (await chamarSancoes(soEncerradas, { cnpj })).texto,
+      (await chamarSancoes(semNada, { cnpj, incluirEncerradas: true })).texto,
+    ];
+
+    for (const texto of textos) {
+      // Garante que o teste não passa à toa: é um texto de "nenhuma sanção", e não o JSON.
+      expect(texto).toStartWith("Nenhuma sanção");
+      const termos = TERMOS.filter((termo) => contemTermo(texto, termo));
+      const id = texto.match(ID_DE_CASO)?.[0] ?? null;
+      expect({ texto, termos, id }).toEqual({ texto, termos: [], id: null });
+    }
   });
 });

@@ -8,6 +8,12 @@ import type { ConsultaCnpjPort, ConsultaSancoesPort } from "./domain/ports.ts";
 const ERRO_INESPERADO_CNPJ = "Erro inesperado ao consultar o CNPJ. Tente de novo.";
 const ERRO_INESPERADO_SANCOES = "Erro inesperado ao consultar as sanções. Tente de novo.";
 
+/** O alcance da consulta e o que uma resposta sem sanções não atesta (TXT-01, TXT-02). */
+const ALCANCE_DAS_SANCOES =
+  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
+  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
+  "impedimento, e outras fontes não foram consultadas.";
+
 // Sem regex nem tamanho: a validação fica no domínio, com mensagem em português. Um erro
 // de schema sairia do zod, em inglês.
 const CAMPO_CNPJ = z.string().describe("CNPJ com ou sem máscara. Ex.: 11.222.333/0001-81 ou 12.ABC.345/01DE-35");
@@ -124,8 +130,9 @@ function respostaDasSancoes(resultado: ResultadoSancoes): CallToolResult {
 }
 
 /**
- * O JSON do relatório, se houver sanção a mostrar. Senão, uma frase que diz só o que não foi
- * encontrado no CEIS e no CNEP, sem afirmar nada sobre a empresa em si (SANC-09).
+ * O JSON do relatório, se houver sanção a mostrar. Senão, um texto que diz o que não foi encontrado
+ * no CEIS e no CNEP e termina com o alcance da consulta e o que o resultado não atesta, sem afirmar
+ * nada sobre a empresa em si (SANC-09, TXT-01, TXT-02).
  */
 function textoDoRelatorio(relatorio: RelatorioSancoes): string {
   const { cnpj, vigentes, encerradas, encerradasOmitidas } = relatorio;
@@ -133,18 +140,20 @@ function textoDoRelatorio(relatorio: RelatorioSancoes): string {
     return JSON.stringify(relatorio, null, 2);
   }
   if (encerradas !== undefined) {
-    return `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ ${cnpj}`;
+    return `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ ${cnpj}. ${ALCANCE_DAS_SANCOES}`;
   }
-  const nadaVigente = `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ ${cnpj}`;
+  // Termina em ". ", e não no CNPJ: o grep do CA-08 (textos-idoneidade) toma uma linha que termina
+  // no CNPJ por um texto antigo completo.
+  const nadaVigente = `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ ${cnpj}. `;
   if (encerradasOmitidas === undefined) {
-    return nadaVigente;
+    return nadaVigente + ALCANCE_DAS_SANCOES;
   }
   // SANC-06: a resposta diz quantas encerradas ficaram de fora.
   const omitidas =
     encerradasOmitidas === 1
       ? "1 sanção encerrada foi omitida"
       : `${encerradasOmitidas} sanções encerradas foram omitidas`;
-  return `${nadaVigente}. ${omitidas}; use incluirEncerradas: true para vê-las.`;
+  return `${nadaVigente}${omitidas}; use incluirEncerradas: true para vê-las. ${ALCANCE_DAS_SANCOES}`;
 }
 
 /** Um único conteúdo de texto. `isError` só aparece quando é erro. */
