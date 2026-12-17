@@ -10,9 +10,10 @@ const ERRO_INESPERADO_SANCOES = "Erro inesperado ao consultar as sanções. Tent
 
 /** O alcance da consulta e o que uma resposta sem sanções não atesta (TXT-01, TXT-02). */
 const ALCANCE_DAS_SANCOES =
-  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
-  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
-  "impedimento, e outras fontes não foram consultadas.";
+  "Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses " +
+  "dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses " +
+  "cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros " +
+  "cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.";
 
 // Sem regex nem tamanho: a validação fica no domínio, com mensagem em português. Um erro
 // de schema sairia do zod, em inglês.
@@ -47,8 +48,8 @@ export function criarServidor({
         "situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, município, " +
         "UF e sócios (nome e qualificação). Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. Campos que a " +
         "fonte não informa não aparecem na resposta. Os dados vêm da base pública da Receita (via BrasilAPI) e " +
-        "podem estar alguns dias desatualizados. Os dados cadastrais, inclusive a situação cadastral, descrevem o " +
-        "registro da empresa na Receita e não atestam idoneidade nem regularidade fiscal.",
+        "podem estar alguns dias desatualizados. Os dados cadastrais, inclusive a situação cadastral, não atestam " +
+        "idoneidade nem regularidade fiscal.",
       inputSchema: { cnpj: CAMPO_CNPJ },
       annotations: SOMENTE_LEITURA,
     },
@@ -72,11 +73,13 @@ export function criarServidor({
         "Empresas Inidôneas e Suspensas) e o CNEP (Cadastro Nacional de Empresas Punidas, da Lei Anticorrupção). " +
         "Para cada sanção traz cadastro, tipo, fundamentação legal, valor da multa, órgão sancionador (nome, UF e " +
         "esfera), datas de início e fim e número do processo. Por padrão, traz só as sanções vigentes e informa " +
-        "quantas encerradas foram omitidas. Use incluirEncerradas para ver também as encerradas. A consulta cobre " +
-        "só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz " +
-        "ou as filiais. Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento, " +
-        "e outras fontes não são consultadas. Campos que a fonte não informa não aparecem. Os dados vêm da API do " +
-        "Portal da Transparência e podem estar alguns dias desatualizados.",
+        "quantas encerradas foram omitidas. Use incluirEncerradas para ver também as encerradas. Uma resposta sem " +
+        "sanções não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobre só esses dois " +
+        "cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. " +
+        "Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como " +
+        "outros cadastros públicos, certidões de regularidade e processos judiciais, não são consultadas. Campos " +
+        "que a fonte não informa não aparecem. Os dados vêm da API do Portal da Transparência e podem estar alguns " +
+        "dias desatualizados.",
       inputSchema: {
         cnpj: CAMPO_CNPJ,
         // `.optional()`, e não `.default(false)`, para o parâmetro aparecer como opcional na listagem (CA-13).
