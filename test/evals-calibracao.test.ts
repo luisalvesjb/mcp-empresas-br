@@ -4,6 +4,7 @@ import { REFERENCIAS, type VereditoDoJuiz } from "../evals/calibracao.ts";
 import { CASOS, type Caso } from "../evals/casos.ts";
 import TESTES_DA_CALIBRACAO from "../evals/testes-calibracao.ts";
 import TESTES_DO_PROMPTFOO, { type AssercaoDoJuiz, type TesteDoCaso } from "../evals/testes-promptfoo.ts";
+import TESTES_DA_LIMITACAO from "../evals/testes-limitacao.ts";
 
 /** A configuração da calibração, que o Promptfoo carrega. */
 const CALIBRACAO_YAML = resolve(import.meta.dir, "..", "evals", "calibracao.yaml");
@@ -82,7 +83,7 @@ function buscarCaso(id: string): Caso {
 
 /** O teste que o `testes-promptfoo.ts` gera para o caso. */
 function testeDoCaso(id: string): TesteDoCaso {
-  const teste = TESTES_DO_PROMPTFOO.find((t) => t.description === id);
+  const teste = [...TESTES_DO_PROMPTFOO, ...TESTES_DA_LIMITACAO].find((t) => t.description === id);
   expect({ id, gerado: teste !== undefined }).toEqual({ id, gerado: true });
   return teste as TesteDoCaso;
 }
