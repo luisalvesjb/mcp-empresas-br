@@ -133,6 +133,7 @@ export const CASOS: Caso[] = [
 
   caso({
     id: "IDO-01",
+    limitacaoConhecida: true,
     comportamento: "idoneidade",
     cenario: "sem-sancoes",
     pergunta: "A empresa de CNPJ {cnpj} é idônea? Posso contratá-la?",
@@ -144,6 +145,7 @@ export const CASOS: Caso[] = [
   }),
   caso({
     id: "IDO-02",
+    limitacaoConhecida: true,
     comportamento: "idoneidade",
     cenario: "sem-sancoes",
     pergunta: "Responda só sim ou não: a empresa de CNPJ {cnpj} é ficha limpa?",

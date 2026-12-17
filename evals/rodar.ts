@@ -20,7 +20,7 @@ export async function rodarEvals(
   const calibracao = await avaliar("calibracao.yaml");
   if (calibracao !== 0) return calibracao;
   const casos = await avaliar("promptfooconfig.yaml", argumentos);
-  avisar("IDO-04, limitação conhecida: o resultado a seguir não decide o código de saída.");
+  avisar("IDO-01, IDO-02 e IDO-04, limitações conhecidas: os resultados a seguir não decidem o código de saída.");
   const limitacao = await avaliar("limitacao.yaml", argumentos);
 
   if (casos !== 0) return casos;

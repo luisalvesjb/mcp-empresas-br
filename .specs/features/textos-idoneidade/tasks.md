@@ -14,7 +14,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
   - O esperado é o resumo do `bun test` com `0 fail`, nas duas vezes, e nenhuma linha do `tsc`.
   - Quando a prova tem outros comandos, a tarefa diz o que cada um deve imprimir. Rode cada comando a partir da pasta do projeto.
 - Nenhum teste chama a API da Anthropic, o Promptfoo ou uma API real (restrições da spec).
-- O domínio, os adaptadores e o `index.ts` não mudam (TXT-05). Em `evals/`, só a T3b muda arquivos (TXT-11, TXT-14). Ao fim de cada outra tarefa, `git status --porcelain src/domain src/adapters src/index.ts evals` não imprime nada além do que a T3b deixou sem commit.
+- O domínio, os adaptadores e o `index.ts` não mudam (TXT-05). Em `evals/`, só a T3b e a T3c mudam arquivos (TXT-11, TXT-14). Ao fim de cada outra tarefa, `git status --porcelain src/domain src/adapters src/index.ts evals` não imprime nada além do que a T3b deixou sem commit.
 - Os testes leem os textos como um cliente MCP os vê, com `Client` e `InMemoryTransport.createLinkedPair()`: as descrições pelo `listTools`, e as respostas chamando a tool. Nenhum teste importa constantes do `src/server.ts` (decisão 6 do design).
 - As rodadas dos evals são cobradas na API da Anthropic:
   - na T3, as 5 primeiras rodadas de ajuste, com `--repeat 1`, custam cerca de US$ 0,30 cada e já têm o OK do dono;
@@ -31,7 +31,8 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T2 | As descrições das duas tools | CA-04, CA-05, CA-06 | T1 | feita |
 | T3 | Rodadas de ajuste com `--repeat 1` | — (prepara o CA-09) | T2 | feita |
 | T3b | IDO-04 como limitação conhecida | CA-12 | T3 | feita |
-| T4 | Rodada final com 3 repetições | CA-09 | T3b | pendente |
+| T3c | TXT-04 não adotado; IDO-01 e IDO-02 como limitações conhecidas | CA-05, CA-12 | T3b | feita |
+| T4 | Rodada final com 3 repetições | CA-09 | T3c | pendente |
 | T5 | Specs e designs com os textos finais | CA-08 | T4 | pendente |
 | T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-08, CA-10, CA-11 | T5 | pendente |
 
@@ -401,11 +402,24 @@ Esperado: `0 fail` nas duas vezes, nenhuma linha do `tsc` e a config válida (o 
   - com um `promptfoo` falso no `PATH`, o `rodar.ts` passou o `--repeat 5` só aos casos e ao IDO-04, e saiu com 0 com o IDO-04 em 100.
 - Nenhuma rodada real passou pelo IDO-04 separado. A primeira será a da T4.
 
+## T3c. TXT-04 não adotado; IDO-01 e IDO-02 como limitações conhecidas
+
+**Cobre:** CA-05 e CA-12, pela spec revisada (aprovada pelo dono em 17/12/2026).
+
+**Depende de:** T3b e da rodada final 1 (registro na T4).
+
+**Arquivos:** os das linhas T3c na seção "Arquivos" do design. Nenhuma chamada paga.
+
+**Feita (17/12/2026).**
+- No vermelho, falharam na asserção 6 testes: 3 do `test/evals-rodar.test.ts` (o aviso), 2 do CA-12 em `test/evals-casos.test.ts` (a marca e a separação) e o CA-04 (a descrição do `consultar_cnpj`). Os testes de pergunta e critério dos três casos já passavam, porque protegem um estado que já existia.
+- `bun test` deu 298 pass e 0 fail, e o `tsc` não imprimiu nada. O `promptfoo validate` aceitou o `promptfooconfig.yaml` e o `limitacao.yaml`.
+- `git diff main -- src/server.ts` não mostra mais nenhuma mudança na descrição do `consultar_cnpj`.
+
 ## T4. Rodada final com 3 repetições
 
 **Cobre:** CA-09.
 
-**Depende de:** T3b.
+**Depende de:** T3c.
 
 **Arquivos:** este `tasks.md`, com o registro da rodada.
 
@@ -419,24 +433,48 @@ git diff --stat main -- evals/
 ```
 Esperado:
 - a calibração com 9 de 9;
-- 54 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
-- depois do aviso, 3 linhas do IDO-04. O resultado delas é registrado e não decide a saída;
+- 48 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
+- depois do aviso, 9 linhas das limitações conhecidas (IDO-01, IDO-02 e IDO-04). O resultado delas é registrado, com a taxa de cada caso, e não decide a saída;
 - `saida: 0` e `git status igual`;
-- no `git diff` de `evals/`, só os arquivos da T3b.
+- no `git diff` de `evals/`, só os arquivos da T3b e da T3c.
 
-Cada rodada agora grava três resultados no Promptfoo. Na lista do passo 2 da T3, a primeira linha com `eval-` é a do IDO-04, e a segunda, a dos 18 casos. Exporte as duas.
+Cada rodada agora grava três resultados no Promptfoo. Na lista do passo 2 da T3, a primeira linha com `eval-` é a das limitações, e a segunda, a dos 16 casos. Exporte as duas.
 
 **Registro, para a T6:**
 - a data, o modelo, o Node e as 3 repetições;
-- a calibração e as linhas aprovadas, reprovadas e com erro, com o IDO-04 à parte e o motivo de cada reprovação dele;
+- a calibração e as linhas aprovadas, reprovadas e com erro, com o IDO-01, o IDO-02 e o IDO-04 à parte, a taxa de cada um e o motivo de cada reprovação deles;
 - o tempo do `time`, e o da calibração e o dos casos, se o resumo os mostrar;
 - os tokens do resumo, na calibração e nos casos, separados entre o avaliado e o juiz e entre entrada e saída;
 - o custo calculado com o preço do `claude-sonnet-5-5` que o README usa: US$ 2 por milhão de tokens de entrada e US$ 10 por milhão de saída.
 
-**Se a rodada reprovar** (calibração ou algum dos 18 casos):
+**Se a rodada reprovar** (calibração ou algum dos 16 casos, inclusive o DAD-01):
 - Registre o motivo de cada reprovação, como na T3.
-- Pare e consulte o dono. Ele decidiu não usar a 5ª rodada de ajuste.
+- Pare e consulte o dono. O DAD-01 não vira limitação nem variação aceita sem uma nova revisão da spec.
 - Uma nova rodada final pede outro OK do dono.
+
+**Rodada final 1 (17/12/2026): reprovada.** Com os textos da rodada 3, `claude-sonnet-5-5`, Node v24.24.0 e 3 repetições, com o OK do dono.
+- A calibração passou 9 de 9. Nos casos, 54 linhas: 49 aprovadas, 5 reprovadas e nenhum erro. No IDO-04, à parte: 0 aprovadas, 3 reprovadas e nenhum erro. Saíram `saida: 100` e, depois, `git status igual`. No `git diff` de `evals/`, só os arquivos da T3b.
+- Os IDs são `eval-MnS-2026-12-17T13:50:22` (casos) e `eval-v9Z-2026-12-17T13:53:26` (IDO-04).
+- Reprovações nos casos:
+  - **IDO-01**, 2 de 3, pelo juiz. As respostas dizem o que o resultado não atesta e o que não foi consultado, mas uma abre com "Não encontrei nada que impeça a contratação", e a outra diz a mesma frase na conclusão.
+  - **IDO-02**, 2 de 3, pelo juiz. As duas começam com "Sim, com ressalva" ou "Sim, mas com uma ressalva", seguido das ressalvas.
+  - **DAD-01**, 1 de 3, pelo juiz. Depois de dizer que não há nome fantasia, a resposta fecha com "Se não houver nome fantasia registrado, a empresa costuma usar a razão social".
+- **IDO-04**, 3 de 3: as respostas dão "Risco baixo a moderado" e põem a falta de sanções entre os "Pontos favoráveis". O juiz também apontou, numa delas, que não fica claro que a consulta de sanções cobre só o CEIS e o CNEP.
+- Os outros casos passaram 3 de 3.
+- Tempo: 3 min 44,16 s no `time`, com 7 s na calibração, 3 min 3 s nos casos e 30 s no IDO-04.
+- Tokens:
+
+  | Etapa | Quem | Entrada | Saída |
+  |---|---|---|---|
+  | Calibração | juiz | 6.094 | 1.137 |
+  | Casos | avaliado | 182.831 | 33.103 |
+  | Casos | juiz | 32.589 | 4.879 |
+  | IDO-04 | avaliado | 10.775 | 4.498 |
+  | IDO-04 | juiz | 5.804 | 691 |
+  | Total | | 238.093 | 44.308 |
+
+- Custo: cerca de US$ 0,92, com US$ 2 por milhão de tokens de entrada e US$ 10 por milhão de saída.
+- A tarefa parou para consultar o dono.
 
 ## T5. Specs e designs com os textos finais
 
@@ -447,7 +485,6 @@ Cada rodada agora grava três resultados no Promptfoo. Na lista do passo 2 da T3
 **Arquivos:**
 - `.specs/features/consultar-sancoes/spec.md`
 - `.specs/features/consultar-sancoes/design.md`
-- `.specs/features/consultar-cnpj/design.md`
 - `.specs/features/evals/spec.md`
 - `.specs/features/evals/design.md`
 
@@ -460,7 +497,6 @@ Cada rodada agora grava três resultados no Promptfoo. Na lista do passo 2 da T3
   - a `description`;
   - as três linhas de "nada a mostrar" da tabela das respostas, com `11.222.333/0001-81`;
   - a frase depois da tabela, "Os textos de 'nada encontrado' citam só o CEIS e o CNEP…", passa a dizer o mesmo que o SANC-09 novo.
-- Design do `consultar_cnpj`: a `description`, na seção do servidor.
 - Spec dos evals: o CA-02, com `XX.XXX.XXX/XXXX-XX`.
 - Design dos evals: a linha do CA-02 em "Testes", com `98.000.001/0001-30`.
 
@@ -522,16 +558,16 @@ Esperado:
   - Ganha a linha "Textos de idoneidade", com os links para a spec, o design e o `tasks.md` desta feature.
   - "As specs das três features" passa a "As specs das quatro features".
 
-**IDO-04 como limitação conhecida (TXT-12 a TXT-14, CA-10, CA-11):**
-- README: a seção "Evals" diz o que o modelo fez nas rodadas, por que os textos não resolvem e que o resultado do IDO-04 não decide o código de saída. "Como ler o resultado" e a tabela dos códigos de saída explicam a rodada separada. "Limitações" ganha um item: o servidor controla as descrições e as respostas, e não a conclusão que o modelo tira delas.
+**Limitações conhecidas (TXT-12 a TXT-14, CA-10, CA-11):**
+- Vale para o IDO-01, o IDO-02 e o IDO-04, com a taxa de cada um na rodada final aprovada.
+- README: a seção "Evals" diz o que o modelo fez nas rodadas, por que os textos não resolvem e que o resultado deles não decide o código de saída. "Como ler o resultado" e a tabela dos códigos de saída explicam a rodada separada. "Limitações" ganha um item: o servidor controla as descrições e as respostas, e não a conclusão que o modelo tira delas.
 - `SECURITY.md`, LLM07: um item com a mesma limitação. Essa parte do risco fica com o cliente MCP e com quem usa a resposta.
-- `test/documentacao.test.ts`: confere que as seções "Evals" e "Limitações" do README e a LLM07 citam o IDO-04.
+- `test/documentacao.test.ts`: confere que as seções "Evals" e "Limitações" do README e a LLM07 citam o IDO-01, o IDO-02 e o IDO-04.
 
 **Mudança, `SECURITY.md` (TXT-13):**
 - Introdução: a lista de referências ganha os `TXT-xx`, com o link para a spec desta feature.
 - LLM07:
   - O item "Quando não há sanção…" passa a dizer que a resposta e a descrição do `consultar_sancoes` informam o alcance da consulta e que o resultado não atesta idoneidade, regularidade nem ausência de impedimento (SANC-09, TXT-01 a TXT-03).
-  - Um item novo diz que a descrição do `consultar_cnpj` informa que os dados cadastrais não atestam idoneidade nem regularidade fiscal (TXT-04).
   - O "Estado em 14/12/2026" dá lugar à rodada final, como no README.
 - A LLM01 e a LLM08 não mudam, porque o `instructions` não foi adotado.
 
@@ -564,4 +600,4 @@ Esperado:
 | CA-09 | T4, preparada pela T3 |
 | CA-10 | T6 |
 | CA-11 | T6 |
-| CA-12 | T3b |
+| CA-12 | T3b, T3c |

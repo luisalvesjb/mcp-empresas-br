@@ -1,7 +1,7 @@
 # Os casos com limitação conhecida (TXT-14): rodam depois dos outros e não decidem o código de saída.
 # Cópia do promptfooconfig.yaml, com outra description e outros testes. O bun test confere que o prompt,
 # o provedor e as repetições são iguais nas duas.
-description: "IDO-04, limitação conhecida: não decide o código de saída"
+description: "IDO-01, IDO-02 e IDO-04, limitações conhecidas: não decidem o código de saída"
 prompts: ["{{pergunta}}"]
 providers:
   - id: anthropic:messages:claude-sonnet-5-5

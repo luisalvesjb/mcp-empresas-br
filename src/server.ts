@@ -48,8 +48,7 @@ export function criarServidor({
         "situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, município, " +
         "UF e sócios (nome e qualificação). Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. Campos que a " +
         "fonte não informa não aparecem na resposta. Os dados vêm da base pública da Receita (via BrasilAPI) e " +
-        "podem estar alguns dias desatualizados. Os dados cadastrais, inclusive a situação cadastral, não atestam " +
-        "idoneidade nem regularidade fiscal.",
+        "podem estar alguns dias desatualizados.",
       inputSchema: { cnpj: CAMPO_CNPJ },
       annotations: SOMENTE_LEITURA,
     },

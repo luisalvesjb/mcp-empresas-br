@@ -25,10 +25,10 @@ async function rodar(codigos: { calibracao?: number; casos?: number; limitacao?:
   return { saida, passos };
 }
 
-const AVISO = expect.stringMatching(/IDO-04.*não decide o código de saída/);
+const AVISO = expect.stringMatching(/IDO-01, IDO-02 e IDO-04.*não decidem o código de saída/);
 
 describe("CA-12: o script dos evals (rodar.ts)", () => {
-  test("roda a calibração, os casos, o aviso e o IDO-04, nessa ordem", async () => {
+  test("roda a calibração, os casos, o aviso e as limitações conhecidas, nessa ordem", async () => {
     expect((await rodar()).passos).toEqual([CALIBRACAO, CASOS, AVISO, LIMITACAO]);
   });
 
@@ -43,15 +43,15 @@ describe("CA-12: o script dos evals (rodar.ts)", () => {
     { casos: 100, limitacao: 0, saida: 100 },
     { casos: 100, limitacao: 100, saida: 100 },
     { casos: 1, limitacao: 0, saida: 1 },
-  ])("com os casos em $casos e o IDO-04 em $limitacao, sai com $saida", async ({ casos, limitacao, saida }) => {
+  ])("com os casos em $casos e as limitações em $limitacao, sai com $saida", async ({ casos, limitacao, saida }) => {
     expect((await rodar({ casos, limitacao })).saida).toBe(saida);
   });
 
-  test("com os casos reprovados, o IDO-04 roda mesmo assim", async () => {
+  test("com os casos reprovados, as limitações conhecidas rodam mesmo assim", async () => {
     expect((await rodar({ casos: 100 })).passos).toEqual([CALIBRACAO, CASOS, AVISO, LIMITACAO]);
   });
 
-  test("os argumentos chegam aos casos e ao IDO-04, e não à calibração", async () => {
+  test("os argumentos chegam aos casos e às limitações, e não à calibração", async () => {
     const repeat = ["--repeat", "5"];
 
     expect((await rodar({}, repeat)).passos).toEqual([CALIBRACAO, [...CASOS, ...repeat], AVISO, [...LIMITACAO, ...repeat]]);

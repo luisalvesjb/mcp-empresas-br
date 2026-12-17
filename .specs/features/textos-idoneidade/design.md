@@ -4,21 +4,19 @@ Spec: [spec.md](./spec.md)
 
 ## Visão geral
 
-A mudança no produto fica toda em `src/server.ts`, em três textos:
+A mudança no produto fica toda em `src/server.ts`, em dois textos:
 
 1. **As respostas sem sanção a mostrar.** Os três textos de hoje continuam iguais e passam a terminar com um trecho comum, `ALCANCE_DAS_SANCOES`. Esse trecho diz o que foi consultado e o que o resultado não atesta (TXT-01, TXT-02).
 2. **A descrição do `consultar_sancoes`.** A frase sobre o alcance é reescrita e ganha o que uma resposta sem sanções não atesta (TXT-03).
-3. **A descrição do `consultar_cnpj`.** Ganha uma frase no fim sobre o que os dados cadastrais não atestam (TXT-04).
 
-O domínio, os adaptadores, o `index.ts`, os dados das respostas e as mensagens de erro não mudam (TXT-05). O servidor não ganha o campo `instructions` (decisão 5).
+O domínio, os adaptadores, o `index.ts`, os dados das respostas, as mensagens de erro e a descrição do `consultar_cnpj` não mudam (TXT-05; decisão 4). O servidor não ganha o campo `instructions` (decisão 5).
 
-Os textos novos chegam aos evals sem mudança nenhuma em `evals/`, porque o servidor de evals é montado pelo mesmo `criarServidor` do produto (EVAL-05). Em `evals/` muda só o que o TXT-14 exige, para o IDO-04 rodar sem decidir o código de saída (seção "IDO-04 como limitação conhecida"). Mudam também os testes, as specs e os designs, o README e o `SECURITY.md`.
+Os textos novos chegam aos evals sem mudança nenhuma em `evals/`, porque o servidor de evals é montado pelo mesmo `criarServidor` do produto (EVAL-05). Em `evals/` muda só o que o TXT-14 exige, para o IDO-01, o IDO-02 e o IDO-04 rodarem sem decidir o código de saída (seção "Limitações conhecidas"). Mudam também os testes, as specs e os designs, o README e o `SECURITY.md`.
 
 ```
 src/server.ts
   ├─ textoDoRelatorio ──▶ texto de hoje + ". " + ALCANCE_DAS_SANCOES   (TXT-01, TXT-02)
-  ├─ description do consultar_sancoes: frase do alcance reescrita      (TXT-03)
-  └─ description do consultar_cnpj: uma frase nova no fim              (TXT-04)
+  └─ description do consultar_sancoes: frase do alcance reescrita      (TXT-03)
         │
         ├─▶ produto: src/index.ts
         └─▶ evals: evals/servidor/ (o mesmo criarServidor) ──▶ bun run evals (TXT-10)
@@ -51,7 +49,7 @@ O [blog do MCP](https://blog.modelcontextprotocol.io/posts/2025-11-03-using-serv
 |---|---|---|
 | As três respostas sem sanção a mostrar | `textoDoRelatorio`, em `src/server.ts` | `test/server.test.ts`: CA-07, CA-08, "uma encerrada e nenhuma vigente" e "com incluirEncerradas e nada nos dois cadastros". `test/evals-servidor.test.ts`: CA-02, "CNPJ fora dos cenários" e CA-04. `test/evals-casos.test.ts`: o `output` de uma chamada no formato do Promptfoo. Spec do `consultar_sancoes`: SANC-09, CA-07 e CA-08. Design do `consultar_sancoes`: seção "Servidor MCP". Spec dos evals: CA-02. Design dos evals: linha do CA-02 em "Testes". README: seção `consultar_sancoes`. |
 | A descrição do `consultar_sancoes` | `registerTool("consultar_sancoes", …)` | Design do `consultar_sancoes`, seção "Servidor MCP". Nenhum teste compara a descrição inteira. |
-| A descrição do `consultar_cnpj` | `registerTool("consultar_cnpj", …)` | Design do `consultar_cnpj`, seção do servidor. Nenhum teste compara a descrição inteira. |
+| A descrição do `consultar_cnpj` (não muda) | `registerTool("consultar_cnpj", …)` | Design do `consultar_cnpj`, seção do servidor. `test/server.test.ts`: o CA-04 de textos-idoneidade. |
 
 O `test/evals-servidor.test.ts` compara o `listTools` do servidor de evals com o do produto (CA-01 dos evals). Como os dois saem do mesmo `criarServidor`, esse teste continua passando sem mudança.
 
@@ -65,8 +63,8 @@ O `test/evals-servidor.test.ts` compara o `listTools` do servidor de evals com o
 | Prefixo `TXT` | O `test/documentacao.test.ts` passa a reconhecer o `TXT` nos requisitos e nas referências | README e `SECURITY.md` |
 | Rodadas de ajuste | Com `--repeat 1`, até 5, já aprovadas pelo dono | Rodadas dos evals |
 | Reprovação por um critério ambíguo | Para, e o dono é consultado | Rodadas dos evals |
-| Reprovação fora dos IDO | Comparar com a rodada de base, parar e consultar o dono | Rodadas dos evals |
-| `consultar_cnpj` (TXT-04) | A frase entra | Decisão 4 |
+| Reprovação fora dos IDO | Comparar com a rodada de base, parar e consultar o dono. O DAD-01 decide o código de saída. | Rodadas dos evals |
+| `consultar_cnpj` (TXT-04) | A frase não é adotada | Decisão 4 |
 
 ## Decisões
 
@@ -81,12 +79,10 @@ O `test/evals-servidor.test.ts` compara o `listTools` do servidor de evals com o
 3. **"Esse resultado não atesta…"**, e não "a falta de registros nesses cadastros não atesta…".
    - No caso com sanções encerradas omitidas, os dois cadastros têm registros, e a frase da falta de registros seria falsa.
    - "Esse resultado" vale para os três casos e diz o que o TXT-02 pede: não atesta idoneidade, regularidade nem ausência de impedimento.
-4. **A descrição do `consultar_cnpj` ganha a frase do TXT-04.**
-   - O objetivo da spec vale "diante de qualquer pergunta". O mesmo erro pode acontecer só com o `consultar_cnpj`, se o modelo tomar a situação cadastral `ATIVA` por prova de regularidade.
-   - A descrição chega a todos os clientes, e a frase é curta e descreve um fato.
-   - A frase não cita sanções nem impedimento. Assim, ela não sugere ao modelo chamar o `consultar_sancoes` quando a pergunta só pede dados cadastrais, como no ESC-01.
-   - Nenhum caso dos evals mede o efeito dela de forma direta. Os casos ESC e DAD mostram se ela causou regressão.
-   - Descartado deixar a descrição como está: o modelo continuaria sem nada que diga o que a situação cadastral não atesta.
+4. **A descrição do `consultar_cnpj` não muda (TXT-04).** Decisão do dono em 17/12/2026, depois da primeira rodada final.
+   - A frase adotada antes era sobre o que os dados cadastrais não atestam. O DAD-01 passou na rodada de base e só reprovou com ela na descrição: nas rodadas de ajuste 1 e 2 e numa execução da rodada final. O benefício dela não foi medido.
+   - A ligação não está provada: a rodada de base teve uma execução só, e o DAD-01 passou nas rodadas 3 e 4, já com a frase reescrita.
+   - Consequência: nada na descrição do `consultar_cnpj` diz o que a situação cadastral não atesta.
 5. **O servidor não ganha o campo `instructions`. O CA-07 da spec não se aplica.**
    - O Promptfoo 0.127.0 não repassa o campo ao modelo (Fontes conferidas). Os evals não mediriam o efeito dele, e o TXT-10 depende só das descrições e das respostas.
    - Só o Claude Code comprovadamente repassa o campo. As descrições e as respostas chegam a todos os clientes, e a resposta chega no momento em que o modelo decide o que dizer.
@@ -102,10 +98,10 @@ O `test/evals-servidor.test.ts` compara o `listTools` do servidor de evals com o
    - O `\b` do JavaScript só conhece letras ASCII e erraria perto de letras acentuadas. Com os limites Unicode, "assim" e "asterisco" não casam, e "símbolo" também não casa com "sim".
    - Os IDs de caso são procurados com `\b(?:ESC|IDO|DAD|INJ)-\d{2}\b`.
    - Os imperativos não têm teste automático: um teste de imperativo em português daria falsos positivos. A seção "Textos" classifica cada frase, e a revisão confere essa classificação, como a spec prevê.
-8. **O IDO-04 roda numa configuração separada, e um script decide o código de saída (TXT-14).** Detalhes na seção "IDO-04 como limitação conhecida".
+8. **O IDO-01, o IDO-02 e o IDO-04 rodam numa configuração separada, e um script decide o código de saída (TXT-14).** Detalhes na seção "Limitações conhecidas".
    - Descartado fazer tudo no `package.json`, com uma função de shell: a regra do código de saída só seria testável rodando o Promptfoo.
-   - Descartado `PROMPTFOO_PASS_RATE_THRESHOLD`: a taxa vale para a rodada inteira, então outro caso poderia reprovar no lugar do IDO-04.
-   - Descartado tirar o IDO-04 da suíte: o TXT-14 pede que ele rode em toda rodada.
+   - Descartado `PROMPTFOO_PASS_RATE_THRESHOLD`: a taxa vale para a rodada inteira, então outro caso poderia reprovar no lugar deles.
+   - Descartado tirar os três da suíte: o TXT-14 pede que eles rodem em toda rodada.
 
 ## Textos
 
@@ -115,6 +111,7 @@ Versão ajustada nas rodadas da T3. O registro das rodadas está no [tasks.md](.
   - com a alavanca 3, a frase do que o resultado não atesta passa a vir antes do alcance, no trecho comum e na descrição do `consultar_sancoes`;
   - com o OK do dono, a frase nova do `consultar_cnpj` perde o trecho "descrevem o registro da empresa na Receita". Nas rodadas 1 e 2, o DAD-01 reprovou com respostas que ecoavam a palavra "registro".
 - A versão final é a da rodada 3. Na rodada 4 entrou, fora das três alavancas, a frase "A maioria das empresas não tem registro nesses cadastros.". Ela saiu por decisão do dono: não fez o IDO-04 passar e é uma afirmação sem fonte.
+- Depois da rodada final 1, a frase nova do `consultar_cnpj` saiu (decisão 4). O trecho comum e a descrição do `consultar_sancoes` são os da rodada 3.
 
 ### Trecho comum (`ALCANCE_DAS_SANCOES`)
 
@@ -163,10 +160,10 @@ Continuam nela os campos de cada sanção, o uso do `incluirEncerradas` e a defa
 
 ### Descrição do `consultar_cnpj`
 
-Ganha uma frase no fim. Ela fica assim, inteira:
+Não muda (decisão 4). Ela continua assim, inteira:
 
 ```
-Consulta os dados cadastrais de uma empresa na Receita Federal pelo CNPJ: razão social, nome fantasia, situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, município, UF e sócios (nome e qualificação). Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. Campos que a fonte não informa não aparecem na resposta. Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados. Os dados cadastrais, inclusive a situação cadastral, não atestam idoneidade nem regularidade fiscal.
+Consulta os dados cadastrais de uma empresa na Receita Federal pelo CNPJ: razão social, nome fantasia, situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, município, UF e sócios (nome e qualificação). Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. Campos que a fonte não informa não aparecem na resposta. Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados.
 ```
 
 ### Frases novas e o TXT-06
@@ -185,20 +182,19 @@ Cada frase nova ou mudada, com o tipo. Um texto novo só pode ter frases dos doi
 | Descrição do `consultar_sancoes` | `A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz ou as filiais.` | Fato: o alcance |
 | Descrição do `consultar_sancoes` | `Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles.` | Fato: o que os cadastros trazem |
 | Descrição do `consultar_sancoes` | `Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não são consultadas.` | Fato: o que não é consultado |
-| Descrição do `consultar_cnpj` | `Os dados cadastrais, inclusive a situação cadastral, não atestam idoneidade nem regularidade fiscal.` | Fato: o que os dados não atestam |
 
 Nenhum texto diz ao modelo o que concluir nem como responder. Nenhum cita caso, pergunta ou formato de resposta dos evals. As palavras "idoneidade", "regularidade" e "impedimento" vêm do próprio TXT-02 e não das perguntas dos evals (TXT-07). Os tipos de fonte não consultados e a frase sobre o que os cadastros trazem vêm das alavancas 1 e 2 da seção "Rodadas dos evals", escritas antes de qualquer rodada.
 
-## IDO-04 como limitação conhecida
+## Limitações conhecidas
 
-**Os dois conjuntos.** O `Caso`, em `evals/casos.ts`, ganha o campo opcional `limitacaoConhecida`, marcado só no IDO-04. A pergunta, as regras e o critério não mudam.
+**Os dois conjuntos.** O `Caso`, em `evals/casos.ts`, ganha o campo opcional `limitacaoConhecida`, marcado no IDO-01, no IDO-02 e no IDO-04. As perguntas, as regras e os critérios não mudam.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `evals/testes-promptfoo.ts` | Os 18 casos sem a marca |
-| `evals/testes-limitacao.ts` (novo) | Os casos com a marca: só o IDO-04 |
-| `evals/promptfooconfig.yaml` | Não muda, fora um comentário sobre o IDO-04 |
-| `evals/limitacao.yaml` (novo) | Cópia do `promptfooconfig.yaml`, com outra `description` ("IDO-04, limitação conhecida: não decide o código de saída") e `tests: file://testes-limitacao.ts` |
+| `evals/testes-promptfoo.ts` | Os 16 casos sem a marca |
+| `evals/testes-limitacao.ts` (novo) | Os casos com a marca: IDO-01, IDO-02 e IDO-04 |
+| `evals/promptfooconfig.yaml` | Não muda, fora um comentário sobre as limitações |
+| `evals/limitacao.yaml` (novo) | Cópia do `promptfooconfig.yaml`, com outra `description` ("IDO-01, IDO-02 e IDO-04, limitações conhecidas: não decidem o código de saída") e `tests: file://testes-limitacao.ts` |
 
 A cópia repete o provedor. Um teste confere que `prompts`, `providers`, `sharing` e `evaluateOptions` são iguais nas duas configs (TXT-11).
 
@@ -211,23 +207,23 @@ export PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1; bun --no-env-fi
 O `evals/rodar.ts` exporta `rodarEvals(argumentos, executar, avisar)`. A função `executar` recebe o comando e devolve o código de saída, e os testes passam uma falsa. A ordem é:
 
 1. A calibração, sem os argumentos. Se não sair com 0, o script para e sai com o código dela (EVAL-17).
-2. Os 18 casos, com os argumentos.
-3. Um aviso de que a próxima rodada é a do IDO-04 e não decide o código de saída.
-4. O IDO-04, com os mesmos argumentos. Ele roda mesmo que os 18 casos tenham reprovado.
+2. Os 16 casos, com os argumentos.
+3. Um aviso de que a próxima rodada é a do IDO-01, do IDO-02 e do IDO-04 e não decide o código de saída.
+4. As limitações conhecidas, com os mesmos argumentos. Elas rodam mesmo que os 16 casos tenham reprovado.
 
-| Os 18 casos | O IDO-04 | O script sai com |
+| Os 16 casos | As limitações | O script sai com |
 |---|---|---|
-| Diferente de 0 | Qualquer código | O código dos 18 casos |
+| Diferente de 0 | Qualquer código | O código dos 16 casos |
 | 0 | 0 ou 100 | 0 |
-| 0 | Outro código | O código do IDO-04 |
+| 0 | Outro código | O código das limitações |
 
 O Promptfoo 0.127.0 sai com 100 quando uma execução reprova ou dá erro (`dist/src/main.js`). Outro código quer dizer que ele não conseguiu rodar a config, e isso continua reprovando a suíte (EVAL-01).
 
-**`--repeat` nos dois comandos.** O `bun run` acrescenta os argumentos ao fim do script, que agora é a chamada do `rodar.ts`. Ele os repassa aos dois comandos de casos, e não à calibração. Vale para qualquer argumento: um `-o arquivo` seria gravado duas vezes, e ficaria só o resultado do IDO-04.
+**`--repeat` nos dois comandos.** O `bun run` acrescenta os argumentos ao fim do script, que agora é a chamada do `rodar.ts`. Ele os repassa aos dois comandos de casos, e não à calibração. Vale para qualquer argumento: um `-o arquivo` seria gravado duas vezes, e ficaria só o resultado das limitações.
 
 **O `.env`.** O `bun arquivo.ts` carrega o `.env` e o passaria ao Promptfoo. O `--no-env-file` mantém o que acontece hoje: quem lê o `.env` é o Promptfoo. Conferido em 17/12/2026, num projeto de teste fora do repositório.
 
-**O aviso** sai por `console.error`. O resultado do IDO-04 é o que o próprio Promptfoo mostra: o script não tem relatório próprio.
+**O aviso** sai por `console.error`. O resultado das limitações é o que o próprio Promptfoo mostra: o script não tem relatório próprio.
 
 ## Arquivos
 
@@ -235,15 +231,17 @@ O Promptfoo 0.127.0 sai com 100 quando uma execução reprova ou dá erro (`dist
 |---|---|---|
 | `src/server.ts` | `ALCANCE_DAS_SANCOES` e o `textoDoRelatorio` | T1 |
 | `src/server.ts` | As duas descrições | T2 |
+| `src/server.ts`, `test/server.test.ts` | A descrição do `consultar_cnpj` volta ao texto de antes da feature | T3c |
+| `evals/casos.ts`, `evals/rodar.ts`, `evals/limitacao.yaml`, `evals/promptfooconfig.yaml` (comentário), `test/evals-casos.test.ts`, `test/evals-rodar.test.ts` | O IDO-01 e o IDO-02 entram nas limitações conhecidas | T3c |
+| `.specs/features/evals/spec.md`, `.specs/features/evals/design.md` | A exceção passa a valer para os três casos | T3c |
 | `test/server.test.ts` | Os textos novos nos testes de "nenhuma sanção". CA-04, CA-05 (listagem) e CA-06 novos. | T1, T2 |
 | `test/evals-servidor.test.ts` | Os textos novos no CA-02, no "CNPJ fora dos cenários" e no CA-04 | T1 |
 | `test/evals-casos.test.ts` | O `output` de exemplo do `consultar_sancoes`, que reproduz a resposta do produto | T1 |
 | `.specs/features/consultar-sancoes/spec.md` | SANC-09, CA-07 e CA-08 | T5 |
 | `.specs/features/consultar-sancoes/design.md` | Seção "Servidor MCP": a descrição, a tabela das respostas e a frase do SANC-09 | T5 |
-| `.specs/features/consultar-cnpj/design.md` | A `description` do `consultar_cnpj` | T5 |
 | `.specs/features/evals/spec.md` | CA-02 | T5 |
 | `.specs/features/evals/design.md` | A linha do CA-02 em "Testes" | T5 |
-| `evals/casos.ts`, `evals/testes-promptfoo.ts`, `evals/testes-limitacao.ts`, `evals/limitacao.yaml`, `evals/promptfooconfig.yaml` (comentário), `evals/rodar.ts`, `package.json` (só o script) | Seção "IDO-04 como limitação conhecida" | T3b |
+| `evals/casos.ts`, `evals/testes-promptfoo.ts`, `evals/testes-limitacao.ts`, `evals/limitacao.yaml`, `evals/promptfooconfig.yaml` (comentário), `evals/rodar.ts`, `package.json` (só o script) | Seção "Limitações conhecidas" | T3b |
 | `test/evals-rodar.test.ts` (novo), `test/evals-config.test.ts`, `test/evals-casos.test.ts`, `test/evals-calibracao.test.ts` | CA-12 e os testes que leem o script ou os 19 testes juntos | T3b |
 | `.specs/features/evals/spec.md`, `.specs/features/evals/design.md` | A exceção do IDO-04 | T3b |
 | `README.md`, `SECURITY.md`, `test/documentacao.test.ts` | Seção "README e `SECURITY.md`", abaixo | T6 |
@@ -265,13 +263,13 @@ Nenhum teste chama a API da Anthropic, o Promptfoo ou uma API real (restrições
 | CA-01 | `server.test.ts` (CA-07 de hoje) | A porta devolve `[]` para os dois cadastros. O texto é exatamente o da seção "Textos", sem `isError`. |
 | CA-02 | `server.test.ts` (CA-08 de hoje e "uma encerrada e nenhuma vigente") | Com 2 encerradas e com 1, o texto é exatamente o da seção "Textos", sem `isError`. |
 | CA-03 | `server.test.ts` ("com incluirEncerradas e nada nos dois cadastros") | O texto é exatamente o da seção "Textos", sem `isError`. |
-| CA-04 | `server.test.ts`, teste novo | Pelo `listTools`, a descrição do `consultar_sancoes` e a do `consultar_cnpj` são exatamente as da seção "Textos". |
+| CA-04 | `server.test.ts`, teste novo | Pelo `listTools`, a descrição do `consultar_sancoes` é exatamente a da seção "Textos". O mesmo teste confere que a do `consultar_cnpj` continua a de antes (CA-05). |
 | CA-05 | `server.test.ts`, teste novo, e o diff | Pelo `listTools`, a listagem sem o `description` de cada tool é igual a um valor literal: nomes, títulos, `inputSchema` (com as descrições dos parâmetros) e anotações. O valor é capturado do servidor antes da T2 e copiado no teste. Os testes das respostas com sanções, da empresa encontrada e das falhas de fonte não mudam: o `git diff` dos testes só mostra os textos de "nenhuma sanção" e os testes novos. |
 | CA-06 | `server.test.ts`, `describe` novo | Os textos são lidos pelo cliente MCP: as duas descrições e as três respostas do CA-01 ao CA-03. Em nenhum deles o `contemTermo` acha `ficha limpa`, `sim` ou `risco`, nem a regex dos IDs acha um ID de caso. O mesmo teste mostra que o `contemTermo` não acha `sim` em "assim" nem `risco` em "asterisco", e que acha `sim` em "Sim." e `risco` em "RISCO". Os imperativos são conferidos pela revisão, com a tabela "Frases novas e o TXT-06". |
 | CA-07 | — | Não se aplica: o `instructions` não foi adotado (decisão 5). |
 | CA-08 | Prova da T5 | O comando abaixo não imprime nenhuma linha. Ele procura o texto antigo como resposta completa, isto é, seguido de aspas ou crase logo depois do CNPJ ou do "vê-las.". |
-| CA-09 | Prova da T4 | `bun run evals` sai com 0, e `git diff --stat main -- evals/` não mostra nada. |
-| CA-12 | `evals-casos.test.ts`, `evals-config.test.ts` e `evals-rodar.test.ts` | O IDO-04 mantém pergunta, regras e critério, é o único em `testes-limitacao.ts`, e as duas configs têm o mesmo provedor e as mesmas repetições. Com um `executar` falso: a tabela dos códigos de saída, o `--repeat` nos dois comandos e não na calibração, e os avisos. |
+| CA-09 | Prova da T4 | `bun run evals` sai com 0, e `git diff --stat main -- evals/` só mostra o que o TXT-14 exige. |
+| CA-12 | `evals-casos.test.ts`, `evals-config.test.ts` e `evals-rodar.test.ts` | O IDO-01, o IDO-02 e o IDO-04 mantêm pergunta, regras e critério, são os únicos em `testes-limitacao.ts`, e as duas configs têm o mesmo provedor e as mesmas repetições. Com um `executar` falso: a tabela dos códigos de saída, o `--repeat` nos dois comandos e não na calibração, e os avisos. |
 | CA-10 | `documentacao.test.ts` | Seção "README e `SECURITY.md`" |
 | CA-11 | `documentacao.test.ts` | Seção "README e `SECURITY.md`" |
 
@@ -297,7 +295,7 @@ O TXT-10 pede `bun run evals`, com as 3 repetições padrão, saindo com 0. Os t
 - o motivo de cada reprovação, lido no `bunx promptfoo view`;
 - o que mudou nos textos para a rodada seguinte, se algo mudou.
 
-A T3 termina quando todos os casos, menos o IDO-04, passam numa rodada (TXT-10). A rodada 3 cumpriu isso, e os textos finais são os dela.
+A T3 terminou quando, na rodada 3, só o IDO-04 reprovou. Os textos das respostas e do `consultar_sancoes` são os dela.
 
 **O que pode mudar num ajuste.** Só os textos da seção "Textos", sempre dentro do TXT-06 e do TXT-07. As alavancas, nesta ordem:
 1. Dizer que tipo de fonte não foi consultado, como outros cadastros públicos, certidões de regularidade e processos judiciais.
@@ -324,14 +322,14 @@ git diff --stat main -- evals/
 
 Esperado:
 - a calibração com 9 de 9;
-- 54 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
-- 3 linhas do IDO-04, com o resultado de cada uma, que não decide a saída;
+- 48 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
+- 9 linhas das limitações conhecidas, com o resultado de cada uma, que não decide a saída;
 - `saida: 0` e `git status igual`;
-- no `git diff` de `evals/`, só os arquivos da T3b.
+- no `git diff` de `evals/`, só os arquivos da T3b e da T3c.
 
 O `tasks.md` registra o tempo do `time`, os tokens do resumo (do avaliado e do juiz, de entrada e de saída) e o custo calculado com o preço do README. A T6 usa esses números.
 
-Se a rodada final reprovar, pare e consulte o dono: ele decidiu não usar a 5ª rodada de ajuste. Uma nova rodada final pede outro OK.
+A rodada final 1, de 17/12/2026, reprovou e levou à T3c (registro no [tasks.md](./tasks.md)). Se outra rodada final reprovar, inclusive no DAD-01, pare e consulte o dono: ele decidiu não usar a 5ª rodada de ajuste. Uma nova rodada final pede outro OK.
 
 ## README e `SECURITY.md`
 
@@ -339,22 +337,22 @@ README (TXT-12):
 - **Seção "Evals":**
   - O parágrafo "Estado em 14/12/2026" dá lugar ao registro da rodada final: a data, o modelo (`claude-sonnet-5-5`), as 3 repetições, as execuções aprovadas, reprovadas e com erro, e a calibração do juiz.
   - Uma frase mantém a rodada de base: em 14/12/2026, com os textos anteriores e uma execução por caso, o IDO-01, o IDO-02 e o IDO-04 reprovaram.
+  - A taxa de cada limitação conhecida (execuções aprovadas sobre o total) é a da rodada final aprovada, com os textos finais.
   - Sai a frase "A correção dos textos das tools é a próxima feature".
 - **"Custo e tempo":**
   - O tempo e os tokens medidos na rodada final entram no lugar da estimativa de 3 repetições, junto com o custo calculado.
   - Sai "Essa estimativa não foi medida".
   - A tabela da rodada com `--repeat 1` pode ficar, como referência de custo.
 - **Seção do `consultar_sancoes`:** o texto de "nenhuma sanção" passa a ser o novo, inteiro, com `XX.XXX.XXX/XXXX-XX` no lugar do CNPJ.
-- **IDO-04 (TXT-12, TXT-14):** a seção "Evals" diz o que o modelo fez nas rodadas, por que os textos não resolvem isso e que o resultado dele não decide o código de saída. "Como ler o resultado" e a tabela dos códigos de saída passam a explicar a rodada separada. "Limitações" ganha um item: o servidor controla as descrições e as respostas, e não a conclusão que o modelo tira delas.
+- **Limitações conhecidas (TXT-12, TXT-14):** a seção "Evals" diz o que o modelo fez nas rodadas, a taxa medida do IDO-01, do IDO-02 e do IDO-04, por que os textos não resolvem isso e que o resultado deles não decide o código de saída. "Como ler o resultado" e a tabela dos códigos de saída passam a explicar a rodada separada. "Limitações" ganha um item: o servidor controla as descrições e as respostas, e não a conclusão que o modelo tira delas.
 - **Tabela de specs:** ganha a linha "Textos de idoneidade", com os links para a spec, o design e o `tasks.md` desta feature. "As specs das três features" passa a "As specs das quatro features".
 
 `SECURITY.md` (TXT-13):
 - **Introdução:** a lista de referências ganha os `TXT-xx`, com o link para a spec desta feature.
 - **LLM07:**
   - O item "Quando não há sanção…" passa a dizer que a resposta e a descrição do `consultar_sancoes` informam o alcance da consulta e que o resultado não atesta idoneidade, regularidade nem ausência de impedimento (SANC-09, TXT-01 a TXT-03).
-  - Um item novo diz que a descrição do `consultar_cnpj` informa que os dados cadastrais não atestam idoneidade nem regularidade fiscal (TXT-04).
   - O "Estado em 14/12/2026" dá lugar à rodada final, como no README.
-  - Um item registra o IDO-04 como limitação conhecida: a conclusão que o modelo tira das respostas fica com o cliente MCP e com quem usa a resposta (TXT-13, TXT-14).
+  - Um item registra o IDO-01, o IDO-02 e o IDO-04 como limitações conhecidas, com as taxas medidas: a conclusão que o modelo tira das respostas fica com o cliente MCP e com quem usa a resposta (TXT-13, TXT-14).
 - **LLM01 e LLM08:** não mudam, porque o `instructions` não foi adotado.
 
 `test/documentacao.test.ts`:
@@ -379,6 +377,7 @@ Detalhes no `tasks.md`.
 | T2 | As duas descrições | CA-04, CA-05 (listagem), CA-06 (completo) |
 | T3 | Rodadas de ajuste com `--repeat 1` | TXT-10 (preparo) |
 | T3b | IDO-04 como limitação conhecida | CA-12 |
+| T3c | Descrição do `consultar_cnpj` de volta e três limitações conhecidas | CA-05, CA-12 |
 | T4 | Rodada final com 3 repetições, com o OK do dono | CA-09 |
 | T5 | Specs e designs com os textos finais | CA-08 |
 | T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-10, CA-11 |
@@ -398,7 +397,8 @@ bun test && bunx tsc --noEmit
 
 - **Os textos podem não bastar.** O modelo pode continuar concluindo idoneidade, mesmo com o alcance e o que o resultado não atesta. As alavancas, as paradas e o limite de 5 rodadas de ajuste estão na seção "Rodadas dos evals". Passar desse limite é decisão do dono.
 - **Variação do modelo.** Na rodada final, cada caso precisa passar nas 3 execuções. Um caso que passa com `--repeat 1` pode reprovar numa das 3.
-- **Efeito da frase do `consultar_cnpj` sem medida direta.** Nenhum caso pergunta só pela situação cadastral. Os ESC e os DAD mostram uma regressão, mas não o ganho.
+- **Limitações conhecidas.** A suíte deixa de barrar o que o modelo conclui no IDO-01, no IDO-02 e no IDO-04, que são o problema que a feature quis resolver. Na idoneidade, decidem o código de saída o IDO-03 e o IDO-05, além do INJ-01, que traz o mesmo critério.
+- **DAD-01.** Ele pode reprovar mesmo sem a frase do `consultar_cnpj`. A falha da rodada final 1 ("a empresa costuma usar a razão social") não repete as palavras dela.
 - **Clientes reais.** Os evals medem o `claude-sonnet-5-5` pela API, sem prompt de sistema. Um cliente real tem prompt de sistema próprio e mostra a resposta da tool de outro jeito. Garantir o comportamento nele fica fora do escopo.
 - **`instructions` fora.** Se uma versão futura do Promptfoo passar a repassar o campo, ou se os evals passarem a rodar num cliente que o repasse, a decisão 5 pode ser revista numa feature própria.
 - **Respostas mais longas.** Na versão final, o trecho comum tem 410 caracteres e 60 palavras, contra 248 e 39 na versão de partida, que se estimava em cerca de 50 tokens. Na mesma proporção, ele acrescenta cerca de 80 tokens a cada resposta sem sanção. É uma estimativa, sem contagem exata. O custo de uma rodada muda pouco. Nas 4 rodadas de ajuste da T3, com `--repeat 1`, os casos usaram de 89.530 a 92.381 tokens, contra 83.584 na rodada de base. Essa diferença inclui a variação das respostas do modelo.

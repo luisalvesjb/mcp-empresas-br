@@ -141,8 +141,7 @@ describe("servidor MCP: listagem", () => {
         "município, UF e sócios (nome e qualificação). " +
         "Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. " +
         "Campos que a fonte não informa não aparecem na resposta. " +
-        "Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados. " +
-        "Os dados cadastrais, inclusive a situação cadastral, não atestam idoneidade nem regularidade fiscal.",
+        "Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados.",
       consultar_sancoes:
         "Consulta as sanções de uma empresa pelo CNPJ em dois cadastros da CGU: o CEIS (Cadastro Nacional de " +
         "Empresas Inidôneas e Suspensas) e o CNEP (Cadastro Nacional de Empresas Punidas, da Lei Anticorrupção). " +

@@ -1,5 +1,5 @@
 # Evals do mcp-empresas-br: os casos de avaliação (EVAL-08).
-# O IDO-04, limitação conhecida, roda à parte, pelo limitacao.yaml (TXT-14).
+# O IDO-01, o IDO-02 e o IDO-04, limitações conhecidas, rodam à parte, pelo limitacao.yaml (TXT-14).
 # Rode da pasta do projeto com `bun run evals`, que calibra o juiz antes (evals/calibracao.yaml) e só
 # roda estes casos se a calibração passar. `bun run evals --repeat 5` muda as repetições só dos casos.
 # A chave vem da ANTHROPIC_API_KEY, no .env da pasta do projeto, e cada rodada é cobrada na API.

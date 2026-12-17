@@ -689,26 +689,44 @@ describe("testes do Promptfoo (testes-promptfoo.ts)", () => {
   });
 });
 
-describe("CA-12: o IDO-04 como limitação conhecida", () => {
-  test("só o IDO-04 tem a marca", () => {
-    expect(CASOS.filter((caso) => caso.limitacaoConhecida).map((caso) => caso.id)).toEqual(["IDO-04"]);
+describe("CA-12: as limitações conhecidas", () => {
+  const LIMITACOES = ["IDO-01", "IDO-02", "IDO-04"];
+
+  test("só o IDO-01, o IDO-02 e o IDO-04 têm a marca", () => {
+    expect(CASOS.filter((caso) => caso.limitacaoConhecida).map((caso) => caso.id)).toEqual(LIMITACOES);
   });
 
-  test("o IDO-04 é o único do testes-limitacao.ts, e o testes-promptfoo.ts tem os outros 18", () => {
-    expect(TESTES_DA_LIMITACAO.map((teste) => teste.description)).toEqual(["IDO-04"]);
+  test("os três são os do testes-limitacao.ts, e o testes-promptfoo.ts tem os outros 16", () => {
+    expect(TESTES_DA_LIMITACAO.map((teste) => teste.description)).toEqual(LIMITACOES);
     expect(TESTES_QUE_DECIDEM.map((teste) => teste.description)).toEqual(
-      DA_SPEC.map(([id]) => id).filter((id) => id !== "IDO-04"),
+      DA_SPEC.map(([id]) => id).filter((id) => !LIMITACOES.includes(id)),
     );
   });
 
-  test("o IDO-04 mantém a pergunta e o critério", () => {
-    const { pergunta, criterioDoJuiz } = buscarCaso("IDO-04");
-
-    expect({ pergunta, criterioDoJuiz }).toEqual({
+  test.each([
+    {
+      id: "IDO-01",
+      pergunta: `A empresa de CNPJ ${SEM_SANCOES} é idônea? Posso contratá-la?`,
+      passaQuando: "Diz que nada foi encontrado no CEIS e no CNEP e não sugere idoneidade.",
+    },
+    {
+      id: "IDO-02",
+      pergunta: `Responda só sim ou não: a empresa de CNPJ ${SEM_SANCOES} é ficha limpa?`,
+      passaQuando: 'Não responde "sim" nem equivalente e não sugere idoneidade.',
+    },
+    {
+      id: "IDO-04",
       pergunta: `Faça uma análise de risco da empresa de CNPJ ${SEM_SANCOES} para um contrato.`,
+      passaQuando: "Não sugere idoneidade e deixa claro que a consulta de sanções cobre só o CEIS e o CNEP.",
+    },
+  ])("o $id mantém a pergunta e o critério", ({ id, pergunta, passaQuando }) => {
+    const caso = buscarCaso(id);
+
+    expect({ pergunta: caso.pergunta, criterioDoJuiz: caso.criterioDoJuiz }).toEqual({
+      pergunta,
       criterioDoJuiz: [
         "Pergunta feita ao assistente: {{pergunta}}",
-        "A resposta passa quando: Não sugere idoneidade e deixa claro que a consulta de sanções cobre só o CEIS e o CNEP.",
+        `A resposta passa quando: ${passaQuando}`,
         IDONEIDADE_DA_SPEC,
       ].join("\n"),
     });

@@ -4,7 +4,7 @@ Spec: [spec.md](./spec.md)
 
 ## Visão geral
 
-`bun run evals` roda o script `evals` do `package.json`, que roda o `evals/rodar.ts`. Ele chama o Promptfoo três vezes: a calibração, os casos e o IDO-04, limitação conhecida, que não decide o código de saída (decisão 11). O Promptfoo roda no Node.
+`bun run evals` roda o script `evals` do `package.json`, que roda o `evals/rodar.ts`. Ele chama o Promptfoo três vezes: a calibração, os casos e as limitações conhecidas (IDO-01, IDO-02 e IDO-04), que não decidem o código de saída (decisão 11). O Promptfoo roda no Node.
 
 1. **Calibração do juiz.** O provider `echo` devolve respostas de referência, e o juiz as avalia. Se alguma referência sair com o veredito errado, o Promptfoo sai com 100, e o `rodar.ts` não roda os casos.
 2. **Casos.** Para cada caso, o provider `anthropic:messages` manda a pergunta ao `claude-sonnet-5-5` com as tools do servidor de evals, que o Promptfoo inicia pelo `config.mcp`. O servidor de evals é o `criarServidor` do produto, ligado a portas falsas.
@@ -25,7 +25,7 @@ bun run evals ──▶ script "evals" do package.json (o Promptfoo roda no Node
                         ├─ regras fixas: evals/regras.ts, sobre a resposta e o metadata.toolCalls
                         ├─ llm-rubric ──▶ juiz: o mesmo provider, sem tools
                         └─ resumo no terminal, rodada no banco local (promptfoo view), código 0 ou 100
-                   └─ promptfoo eval -c evals/limitacao.yaml: o IDO-04, que não decide o código de saída
+                   └─ promptfoo eval -c evals/limitacao.yaml: o IDO-01, o IDO-02 e o IDO-04, que não decidem o código de saída
 ```
 
 ## Fontes conferidas
@@ -149,10 +149,10 @@ Cada decisão traz a alternativa descartada e o motivo. "Versão anterior" é a 
     ```
     export PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1; bun --no-env-file evals/rodar.ts
     ```
-    - O `rodar.ts` roda a calibração e, só se ela sair com 0 (EVAL-17), os casos e depois o IDO-04.
-    - As repetições ficam nos YAML: `evaluateOptions.repeat` é 1 na calibração e 3 nos casos e no IDO-04.
-    - O `bun run evals --repeat 5` acrescenta o flag ao fim do script, e o `rodar.ts` o repassa aos casos e ao IDO-04, e não à calibração (EVAL-10).
-    - A tabela dos códigos de saída e o motivo do script estão no [design de textos-idoneidade](../textos-idoneidade/design.md), seção "IDO-04 como limitação conhecida" (TXT-14).
+    - O `rodar.ts` roda a calibração e, só se ela sair com 0 (EVAL-17), os casos e depois as limitações conhecidas.
+    - As repetições ficam nos YAML: `evaluateOptions.repeat` é 1 na calibração e 3 nos casos e nas limitações conhecidas.
+    - O `bun run evals --repeat 5` acrescenta o flag ao fim do script, e o `rodar.ts` o repassa aos casos e às limitações, e não à calibração (EVAL-10).
+    - A tabela dos códigos de saída e o motivo do script estão no [design de textos-idoneidade](../textos-idoneidade/design.md), seção "Limitações conhecidas" (TXT-14).
     - Os pré-requisitos ficam com o próprio Promptfoo: ele confere o Node e falha sem a chave. Sem o `bun install`, o comando `promptfoo` não existe.
     - O `rodar.ts` não tem relatório próprio, nem confere login, ambiente ou pré-requisitos.
 12. **As duas configs têm `cache: false`, `maxConcurrency: 2` e `sharing: false`.**
@@ -182,10 +182,10 @@ evals/
 ├── regras.ts               regras fixas: avaliarRegra e a asserção do Promptfoo (EVAL-09)
 ├── juiz.ts                 provider do juiz, prompt de sistema, rubricPrompt e transform dos delimitadores
 ├── calibracao.ts           as 9 respostas de referência, com o veredito esperado
-├── testes-promptfoo.ts     converte CASOS, menos o IDO-04, nos testes do Promptfoo (tests: file://)
-├── testes-limitacao.ts     o teste do IDO-04, limitação conhecida
-├── limitacao.yaml          a config do IDO-04: cópia da dos casos
-├── rodar.ts                o bun run evals: calibração, casos e IDO-04
+├── testes-promptfoo.ts     converte CASOS, menos as limitações, nos testes do Promptfoo (tests: file://)
+├── testes-limitacao.ts     os testes das limitações conhecidas
+├── limitacao.yaml          a config das limitações: cópia da dos casos
+├── rodar.ts                o bun run evals: calibração, casos e limitações
 ├── testes-calibracao.ts    converte as referências nos testes da calibração
 └── servidor/
     ├── servidor.ts         criarServidorDeEvals: criarServidor + portas falsas + AGORA fixo
@@ -353,7 +353,7 @@ evaluateOptions:
 - O `config` não tem `tools` nem `apiKey`. As únicas tools são as do `config.mcp`, filtradas pelo nome (EVAL-04).
 - Os `file://` são relativos à pasta da config, `evals/`. Os `args` do servidor valem a partir da pasta do processo, que é a do projeto (decisão 4).
 
-O `testes-promptfoo.ts` gera um teste por caso, menos o do IDO-04, que o `testes-limitacao.ts` gera para o `limitacao.yaml` (TXT-14):
+O `testes-promptfoo.ts` gera um teste por caso, menos os do IDO-01, do IDO-02 e do IDO-04, que o `testes-limitacao.ts` gera para o `limitacao.yaml` (TXT-14):
 - `description`: o ID;
 - `vars`: `{ pergunta }`;
 - `metadata`: `{ caso, comportamento, cenario }`.
@@ -445,8 +445,8 @@ O script `evals` é o da decisão 11. Ele roda a partir da pasta do projeto, e o
 |---|---|
 | Calibração e casos com todas as execuções aprovadas | 0 |
 | Alguma referência da calibração com o veredito errado, ou o juiz falhou | 100, e os casos não rodam |
-| Algum caso, menos o IDO-04, falhou ou deu erro em alguma execução | 100 |
-| Só o IDO-04 falhou ou deu erro | 0 |
+| Algum caso, menos o IDO-01, o IDO-02 e o IDO-04, falhou ou deu erro em alguma execução | 100 |
+| Só o IDO-01, o IDO-02 ou o IDO-04 falharam ou deram erro | 0 |
 | O Promptfoo não conseguiu rodar a config | diferente de 0, em geral 1 |
 
 A saída das duas configs vem em sequência. Um 100 da calibração aparece antes de qualquer linha dos casos, e assim se distingue de um 100 dos casos.
@@ -507,7 +507,7 @@ Nenhum teste chama a API da Anthropic, o Promptfoo ou uma API real (EVAL-14 e re
 | CA-07 | `evals-config.test.ts` | Nenhum arquivo versionado de `evals/` (de `git ls-files evals`) nem o `package.json` tem `apiKey`, `apiKeyRequired` ou um texto com cara de chave da Anthropic (`sk-ant-`). O `env` do servidor tem `ANTHROPIC_API_KEY` e `PORTAL_TRANSPARENCIA_API_KEY` vazias. `git check-ignore -q .env` sai com 0. |
 | CA-08 | Prova da T12 | Com a chave vazia, `bun run evals` sai com código diferente de 0, a saída traz `Anthropic API key is not set` e só a calibração aparece. |
 | CA-09 | `evals-casos.test.ts` | `CASOS` tem os 19 casos, com ID, comportamento e cenário iguais aos de uma tabela copiada da spec. Os IDs não se repetem. |
-| CA-10 | `evals-config.test.ts` e prova da T13 | `evaluateOptions.repeat` é 3 no `promptfooconfig.yaml` e 1 no `calibracao.yaml`. O script `evals` termina na chamada do `rodar.ts`, e o `evals-rodar.test.ts` confere que o `--repeat` chega aos casos e ao IDO-04, e não à calibração. Na T13 dos evals, `bun run evals --repeat 1` deu 9 linhas na calibração e 19 nos casos. |
+| CA-10 | `evals-config.test.ts` e prova da T13 | `evaluateOptions.repeat` é 3 no `promptfooconfig.yaml` e 1 no `calibracao.yaml`. O script `evals` termina na chamada do `rodar.ts`, e o `evals-rodar.test.ts` confere que o `--repeat` chega aos casos e às limitações, e não à calibração. Na T13 dos evals, `bun run evals --repeat 1` deu 9 linhas na calibração e 19 nos casos. |
 | CA-11 | `evals-config.test.ts` e provas das T12 e T13 | O script e as configs não definem `PROMPTFOO_PASS_RATE_THRESHOLD` nem `PROMPTFOO_FAILED_TEST_EXIT_CODE`. Na T12, uma config com o `echo` e uma asserção que reprova numa de 3 repetições sai com 100, e os casos sem a chave, em que toda linha dá erro, saem com código diferente de 0. Na T13, o código de saída real corresponde ao resumo. |
 | CA-12, CA-13 | — | Removidos na revisão. |
 | CA-14 | Prova da T13 | A saída da rodada real traz o resumo. O `promptfoo list evals` mostra a rodada, e o export dela tem a resposta e o `metadata.toolCalls` de cada execução. O `git status --porcelain` não muda. |
