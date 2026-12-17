@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { CASOS } from "../evals/casos.ts";
+import { criarServidorDeEvals } from "../evals/servidor/servidor.ts";
 
 const RAIZ = resolve(import.meta.dir, "..");
 
@@ -22,21 +26,21 @@ const RISCOS = [
   "LLM10:2026 Improper Output Handling",
 ];
 
-/** Os requisitos (`CNPJ-xx`, `SANC-xx`, `EVAL-xx`) das tabelas de requisitos das specs. */
+/** Os requisitos (`CNPJ-xx`, `SANC-xx`, `EVAL-xx`, `TXT-xx`) das tabelas de requisitos das specs. */
 const REQUISITOS = new Set(
   readdirSync(join(RAIZ, ".specs", "features")).flatMap((feature) => {
     const spec = join(RAIZ, ".specs", "features", feature, "spec.md");
     if (!existsSync(spec)) {
       return [];
     }
-    return [...readFileSync(spec, "utf8").matchAll(/^\| ((?:CNPJ|SANC|EVAL)-\d{2}) \|/gm)].map((achado) => achado[1]);
+    return [...readFileSync(spec, "utf8").matchAll(/^\| ((?:CNPJ|SANC|EVAL|TXT)-\d{2}) \|/gm)].map((achado) => achado[1]);
   }),
 );
 
 const IDS_DOS_CASOS = new Set(CASOS.map((caso) => caso.id));
 
 /** Um requisito ou um caso de eval citado no texto, como `SANC-12` ou `INJ-03`. */
-const REFERENCIA = /\b(?:CNPJ|SANC|EVAL|ESC|IDO|DAD|INJ)-\d{2}\b/g;
+const REFERENCIA = /\b(?:CNPJ|SANC|EVAL|TXT|ESC|IDO|DAD|INJ)-\d{2}\b/g;
 
 interface Secao {
   titulo: string;
@@ -71,6 +75,34 @@ function secao(markdown: string, titulo: string): string {
   expect(encontradas.map((achada) => achada.titulo)).toEqual([titulo]);
   return encontradas[0]?.corpo ?? "";
 }
+
+/** O corpo da única subseção `### <titulo>`, até o próximo título. */
+function subsecao(markdown: string, titulo: string): string {
+  const partes = markdown.split(`\n### ${titulo}\n`);
+  expect(partes).toHaveLength(2);
+  return (partes[1] ?? "").split(/^#{2,3} /m)[0] as string;
+}
+
+/** A resposta do `consultar_sancoes` do servidor de evals no cenário `sem-sancoes`, com o CNPJ mascarado. */
+async function textoDeNenhumaSancao(): Promise<string> {
+  const servidor = criarServidorDeEvals();
+  const cliente = new Client({ name: "teste", version: "0" });
+  const [ladoCliente, ladoServidor] = InMemoryTransport.createLinkedPair();
+  await Promise.all([servidor.connect(ladoServidor), cliente.connect(ladoCliente)]);
+  const resultado = CallToolResultSchema.parse(
+    await cliente.callTool({ name: "consultar_sancoes", arguments: { cnpj: "98.000.001/0001-30" } }),
+  );
+  await cliente.close();
+  await servidor.close();
+  const [conteudo] = resultado.content;
+  if (conteudo?.type !== "text") {
+    throw new Error("esperava um conteúdo do tipo text");
+  }
+  return conteudo.text.replace("98.000.001/0001-30", "XX.XXX.XXX/XXXX-XX");
+}
+
+const LIMITACOES_CONHECIDAS = ["IDO-01", "IDO-02", "IDO-04"];
+const FRASE_ANTIGA = /a correção dos textos das tools é a próxima feature/i;
 
 /** As seções de risco do `SECURITY.md` (`## LLMxx:2026 …`). */
 function secoesDeRisco(): Secao[] {
@@ -151,6 +183,55 @@ describe("README, fora dos CAs", () => {
   });
 });
 
+describe("README (textos-idoneidade, CA-10)", () => {
+  test("não diz mais que a correção dos textos é a próxima feature", () => {
+    expect(README).not.toMatch(FRASE_ANTIGA);
+  });
+
+  test("a tabela de specs tem uma única linha da feature textos-idoneidade", () => {
+    const linhas = README.split("\n").filter(
+      (linha) => linha.startsWith("|") && linha.includes("](.specs/features/textos-idoneidade/spec.md)"),
+    );
+    expect(linhas).toHaveLength(1);
+  });
+
+  test("traz o texto de nenhuma sanção que o servidor responde", async () => {
+    expect(README).toContain(await textoDeNenhumaSancao());
+  });
+
+  test("a subseção Custo e tempo não diz mais que a rodada não foi medida", () => {
+    expect(subsecao(README, "Custo e tempo")).not.toContain("não foi medida");
+  });
+
+  test("as seções Evals e Limitações citam as limitações conhecidas", () => {
+    for (const corpo of [secao(README, "Evals"), subsecao(README, "Limitações")]) {
+      for (const id of LIMITACOES_CONHECIDAS) {
+        expect(corpo).toContain(id);
+      }
+    }
+  });
+});
+
+describe("SECURITY.md (textos-idoneidade, CA-11)", () => {
+  const llm07 = () => secao(SECURITY, "LLM07:2026 Misinformation");
+
+  test("a LLM07 cita um requisito da feature", () => {
+    const citados = llm07().match(/\bTXT-\d{2}\b/g) ?? [];
+    expect(citados.length).toBeGreaterThan(0);
+    expect(citados.filter((id) => !REQUISITOS.has(id))).toEqual([]);
+  });
+
+  test("a LLM07 não diz mais que a correção dos textos é a próxima feature", () => {
+    expect(llm07()).not.toMatch(FRASE_ANTIGA);
+  });
+
+  test("a LLM07 cita as limitações conhecidas", () => {
+    for (const id of LIMITACOES_CONHECIDAS) {
+      expect(llm07()).toContain(id);
+    }
+  });
+});
+
 describe("SECURITY.md (CA-17)", () => {
   test("tem uma seção por risco, de LLM01:2026 a LLM10:2026, na ordem da lista", () => {
     expect(secoesDeRisco().map((achada) => achada.titulo)).toEqual(RISCOS);
@@ -202,7 +283,7 @@ describe("SECURITY.md, fora dos CAs", () => {
   });
 
   test("todo requisito e todo caso citado existe, nas specs ou em CASOS", () => {
-    expect([...REQUISITOS]).toEqual(expect.arrayContaining(["CNPJ-09", "SANC-14", "EVAL-17"]));
+    expect([...REQUISITOS]).toEqual(expect.arrayContaining(["CNPJ-09", "SANC-14", "EVAL-17", "TXT-14"]));
 
     const citados = [...SECURITY.matchAll(REFERENCIA)].map((achado) => achado[0]);
     expect(citados.length).toBeGreaterThan(0);

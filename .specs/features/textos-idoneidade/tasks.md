@@ -34,7 +34,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T3c | TXT-04 não adotado; IDO-01 e IDO-02 como limitações conhecidas | CA-05, CA-12 | T3b | feita |
 | T4 | Rodada final com 3 repetições | CA-09 | T3c | feita |
 | T5 | Specs e designs com os textos finais | CA-08 | T4 | feita |
-| T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-08, CA-10, CA-11 | T5 | pendente |
+| T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-08, CA-10, CA-11 | T5 | feita |
 
 O CA-07 não se aplica: o servidor não ganha o campo `instructions` (decisão 5 do design).
 
@@ -631,6 +631,11 @@ Esperado:
 - nenhuma linha do `git status`.
 
 **Revisão**, fora dos testes: no README e no `SECURITY.md`, a data, os números da rodada final e a frase da rodada de base batem com o registro da T4.
+
+**Feita (17/12/2026).** Além do previsto:
+- No vermelho, falharam na asserção 7 testes do CA-10 e do CA-11. O teste das limitações conhecidas na LLM07 já passava, porque o parágrafo de 14/12/2026 citava os três IDs.
+- O README e a LLM07 dizem também que a rodada anterior à aprovada, com os mesmos textos, reprovou 1 execução do INJ-04.
+- `bun test` deu 306 pass e 0 fail, o `tsc` não imprimiu nada, e o grep do CA-08 e o `git status` não imprimiram nenhuma linha.
 
 ## Cobertura dos critérios de aceite
 
