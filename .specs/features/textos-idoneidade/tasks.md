@@ -33,7 +33,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T3b | IDO-04 como limitação conhecida | CA-12 | T3 | feita |
 | T3c | TXT-04 não adotado; IDO-01 e IDO-02 como limitações conhecidas | CA-05, CA-12 | T3b | feita |
 | T4 | Rodada final com 3 repetições | CA-09 | T3c | feita |
-| T5 | Specs e designs com os textos finais | CA-08 | T4 | pendente |
+| T5 | Specs e designs com os textos finais | CA-08 | T4 | feita |
 | T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-08, CA-10, CA-11 | T5 | pendente |
 
 O CA-07 não se aplica: o servidor não ganha o campo `instructions` (decisão 5 do design).
