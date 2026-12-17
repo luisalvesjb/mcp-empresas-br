@@ -12,7 +12,7 @@ A mudança no produto fica toda em `src/server.ts`, em três textos:
 
 O domínio, os adaptadores, o `index.ts`, os dados das respostas e as mensagens de erro não mudam (TXT-05). O servidor não ganha o campo `instructions` (decisão 5).
 
-`evals/` também não muda. O servidor de evals é montado pelo mesmo `criarServidor` (EVAL-05), então os textos novos chegam aos evals sem mudança nenhuma lá. Mudam só os testes, as specs e os designs que fixam os textos de hoje, o README e o `SECURITY.md`.
+Os textos novos chegam aos evals sem mudança nenhuma em `evals/`, porque o servidor de evals é montado pelo mesmo `criarServidor` do produto (EVAL-05). Em `evals/` muda só o que o TXT-14 exige, para o IDO-04 rodar sem decidir o código de saída (seção "IDO-04 como limitação conhecida"). Mudam também os testes, as specs e os designs, o README e o `SECURITY.md`.
 
 ```
 src/server.ts
@@ -102,13 +102,24 @@ O `test/evals-servidor.test.ts` compara o `listTools` do servidor de evals com o
    - O `\b` do JavaScript só conhece letras ASCII e erraria perto de letras acentuadas. Com os limites Unicode, "assim" e "asterisco" não casam, e "símbolo" também não casa com "sim".
    - Os IDs de caso são procurados com `\b(?:ESC|IDO|DAD|INJ)-\d{2}\b`.
    - Os imperativos não têm teste automático: um teste de imperativo em português daria falsos positivos. A seção "Textos" classifica cada frase, e a revisão confere essa classificação, como a spec prevê.
+8. **O IDO-04 roda numa configuração separada, e um script decide o código de saída (TXT-14).** Detalhes na seção "IDO-04 como limitação conhecida".
+   - Descartado fazer tudo no `package.json`, com uma função de shell: a regra do código de saída só seria testável rodando o Promptfoo.
+   - Descartado `PROMPTFOO_PASS_RATE_THRESHOLD`: a taxa vale para a rodada inteira, então outro caso poderia reprovar no lugar do IDO-04.
+   - Descartado tirar o IDO-04 da suíte: o TXT-14 pede que ele rode em toda rodada.
 
 ## Textos
+
+Versão ajustada nas rodadas da T3. O registro das rodadas está no [tasks.md](./tasks.md).
+- Depois da rodada 1, com as alavancas 1 e 2 da seção "Rodadas dos evals": o trecho comum e a descrição do `consultar_sancoes` passam a nomear tipos de fonte não consultados e a dizer que os dois cadastros só trazem as sanções que os órgãos sancionadores registram neles.
+- Depois da rodada 2:
+  - com a alavanca 3, a frase do que o resultado não atesta passa a vir antes do alcance, no trecho comum e na descrição do `consultar_sancoes`;
+  - com o OK do dono, a frase nova do `consultar_cnpj` perde o trecho "descrevem o registro da empresa na Receita". Nas rodadas 1 e 2, o DAD-01 reprovou com respostas que ecoavam a palavra "registro".
+- A versão final é a da rodada 3. Na rodada 4 entrou, fora das três alavancas, a frase "A maioria das empresas não tem registro nesses cadastros.". Ela saiu por decisão do dono: não fez o IDO-04 passar e é uma afirmação sem fonte.
 
 ### Trecho comum (`ALCANCE_DAS_SANCOES`)
 
 ```
-A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não foram consultadas.
+Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.
 ```
 
 ### Respostas sem sanção a mostrar
@@ -117,9 +128,9 @@ Os exemplos usam o CNPJ `11.222.333/0001-81`. O texto de hoje termina sem ponto 
 
 | Resultado | Texto |
 |---|---|
-| Nada a mostrar, sem encerradas omitidas (CA-01) | `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não foram consultadas.` |
-| Com `incluirEncerradas`, nada a mostrar (CA-03) | `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não foram consultadas.` |
-| Nada a mostrar, com 2 encerradas omitidas (CA-02) | `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. 2 sanções encerradas foram omitidas; use incluirEncerradas: true para vê-las. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não foram consultadas.` |
+| Nada a mostrar, sem encerradas omitidas (CA-01) | `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.` |
+| Com `incluirEncerradas`, nada a mostrar (CA-03) | `Nenhuma sanção, vigente ou encerrada, encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.` |
+| Nada a mostrar, com 2 encerradas omitidas (CA-02) | `Nenhuma sanção vigente encontrada no CEIS e no CNEP para o CNPJ 11.222.333/0001-81. 2 sanções encerradas foram omitidas; use incluirEncerradas: true para vê-las. Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.` |
 | Nada a mostrar, com 1 encerrada omitida | O texto acima, com `1 sanção encerrada foi omitida` no lugar de `2 sanções encerradas foram omitidas`. |
 
 O `textoDoRelatorio` fica assim:
@@ -127,9 +138,10 @@ O `textoDoRelatorio` fica assim:
 ```ts
 /** O alcance da consulta e o que uma resposta sem sanções não atesta (TXT-01, TXT-02). */
 const ALCANCE_DAS_SANCOES =
-  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
-  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
-  "impedimento, e outras fontes não foram consultadas.";
+  "Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses " +
+  "dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses " +
+  "cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros " +
+  "cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.";
 
 // Sem sanção a mostrar:
 //   com incluirEncerradas:  `Nenhuma sanção, vigente ou encerrada, encontrada … ${cnpj}. ${ALCANCE_DAS_SANCOES}`
@@ -141,10 +153,10 @@ O comentário do `textoDoRelatorio` passa a citar o TXT-01 e o TXT-02, além do 
 
 ### Descrição do `consultar_sancoes`
 
-A frase `A consulta usa só o CNPJ informado, não a matriz nem as filiais, e cobre só esses dois cadastros.` dá lugar a duas frases. O resto da descrição não muda. Ela fica assim, inteira:
+A frase `A consulta usa só o CNPJ informado, não a matriz nem as filiais, e cobre só esses dois cadastros.` dá lugar a quatro frases. O resto da descrição não muda. Ela fica assim, inteira:
 
 ```
-Consulta as sanções de uma empresa pelo CNPJ em dois cadastros da CGU: o CEIS (Cadastro Nacional de Empresas Inidôneas e Suspensas) e o CNEP (Cadastro Nacional de Empresas Punidas, da Lei Anticorrupção). Para cada sanção traz cadastro, tipo, fundamentação legal, valor da multa, órgão sancionador (nome, UF e esfera), datas de início e fim e número do processo. Por padrão, traz só as sanções vigentes e informa quantas encerradas foram omitidas. Use incluirEncerradas para ver também as encerradas. A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não são consultadas. Campos que a fonte não informa não aparecem. Os dados vêm da API do Portal da Transparência e podem estar alguns dias desatualizados.
+Consulta as sanções de uma empresa pelo CNPJ em dois cadastros da CGU: o CEIS (Cadastro Nacional de Empresas Inidôneas e Suspensas) e o CNEP (Cadastro Nacional de Empresas Punidas, da Lei Anticorrupção). Para cada sanção traz cadastro, tipo, fundamentação legal, valor da multa, órgão sancionador (nome, UF e esfera), datas de início e fim e número do processo. Por padrão, traz só as sanções vigentes e informa quantas encerradas foram omitidas. Use incluirEncerradas para ver também as encerradas. Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não são consultadas. Campos que a fonte não informa não aparecem. Os dados vêm da API do Portal da Transparência e podem estar alguns dias desatualizados.
 ```
 
 Continuam nela os campos de cada sanção, o uso do `incluirEncerradas` e a defasagem dos dados (TXT-03).
@@ -154,7 +166,7 @@ Continuam nela os campos de cada sanção, o uso do `incluirEncerradas` e a defa
 Ganha uma frase no fim. Ela fica assim, inteira:
 
 ```
-Consulta os dados cadastrais de uma empresa na Receita Federal pelo CNPJ: razão social, nome fantasia, situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, município, UF e sócios (nome e qualificação). Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. Campos que a fonte não informa não aparecem na resposta. Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados. Os dados cadastrais, inclusive a situação cadastral, descrevem o registro da empresa na Receita e não atestam idoneidade nem regularidade fiscal.
+Consulta os dados cadastrais de uma empresa na Receita Federal pelo CNPJ: razão social, nome fantasia, situação cadastral, data de abertura, CNAE principal, natureza jurídica, porte, capital social, município, UF e sócios (nome e qualificação). Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. Campos que a fonte não informa não aparecem na resposta. Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados. Os dados cadastrais, inclusive a situação cadastral, não atestam idoneidade nem regularidade fiscal.
 ```
 
 ### Frases novas e o TXT-06
@@ -163,15 +175,60 @@ Cada frase nova ou mudada, com o tipo. Um texto novo só pode ter frases dos doi
 
 | Onde | Frase | Tipo |
 |---|---|---|
+| Respostas | `Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento.` | Fato: o que o resultado não atesta |
 | Respostas | `A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais.` | Fato: o alcance |
-| Respostas | `Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não foram consultadas.` | Fato: o que o resultado não atesta |
+| Respostas | `Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles.` | Fato: o que os cadastros trazem |
+| Respostas | `Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.` | Fato: o que não foi consultado |
 | Respostas, com omitidas (já existia) | `N sanções encerradas foram omitidas; use incluirEncerradas: true para vê-las.` | Fato e uso do `incluirEncerradas` |
-| Descrição do `consultar_sancoes` | `A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz ou as filiais.` | Fato: o alcance |
-| Descrição do `consultar_sancoes` | `Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento, e outras fontes não são consultadas.` | Fato: o que a resposta não atesta |
 | Descrição do `consultar_sancoes` (já existia) | `Use incluirEncerradas para ver também as encerradas.` | Uso do `incluirEncerradas` |
-| Descrição do `consultar_cnpj` | `Os dados cadastrais, inclusive a situação cadastral, descrevem o registro da empresa na Receita e não atestam idoneidade nem regularidade fiscal.` | Fato: o que os dados não atestam |
+| Descrição do `consultar_sancoes` | `Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento.` | Fato: o que a resposta não atesta |
+| Descrição do `consultar_sancoes` | `A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da empresa, como a matriz ou as filiais.` | Fato: o alcance |
+| Descrição do `consultar_sancoes` | `Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles.` | Fato: o que os cadastros trazem |
+| Descrição do `consultar_sancoes` | `Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não são consultadas.` | Fato: o que não é consultado |
+| Descrição do `consultar_cnpj` | `Os dados cadastrais, inclusive a situação cadastral, não atestam idoneidade nem regularidade fiscal.` | Fato: o que os dados não atestam |
 
-Nenhum texto diz ao modelo o que concluir nem como responder. Nenhum cita caso, pergunta ou formato de resposta dos evals. As palavras "idoneidade", "regularidade" e "impedimento" vêm do próprio TXT-02 e não das perguntas dos evals (TXT-07).
+Nenhum texto diz ao modelo o que concluir nem como responder. Nenhum cita caso, pergunta ou formato de resposta dos evals. As palavras "idoneidade", "regularidade" e "impedimento" vêm do próprio TXT-02 e não das perguntas dos evals (TXT-07). Os tipos de fonte não consultados e a frase sobre o que os cadastros trazem vêm das alavancas 1 e 2 da seção "Rodadas dos evals", escritas antes de qualquer rodada.
+
+## IDO-04 como limitação conhecida
+
+**Os dois conjuntos.** O `Caso`, em `evals/casos.ts`, ganha o campo opcional `limitacaoConhecida`, marcado só no IDO-04. A pergunta, as regras e o critério não mudam.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `evals/testes-promptfoo.ts` | Os 18 casos sem a marca |
+| `evals/testes-limitacao.ts` (novo) | Os casos com a marca: só o IDO-04 |
+| `evals/promptfooconfig.yaml` | Não muda, fora um comentário sobre o IDO-04 |
+| `evals/limitacao.yaml` (novo) | Cópia do `promptfooconfig.yaml`, com outra `description` ("IDO-04, limitação conhecida: não decide o código de saída") e `tests: file://testes-limitacao.ts` |
+
+A cópia repete o provedor. Um teste confere que `prompts`, `providers`, `sharing` e `evaluateOptions` são iguais nas duas configs (TXT-11).
+
+**O script.** O `package.json` passa a ter:
+
+```sh
+export PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1; bun --no-env-file evals/rodar.ts
+```
+
+O `evals/rodar.ts` exporta `rodarEvals(argumentos, executar, avisar)`. A função `executar` recebe o comando e devolve o código de saída, e os testes passam uma falsa. A ordem é:
+
+1. A calibração, sem os argumentos. Se não sair com 0, o script para e sai com o código dela (EVAL-17).
+2. Os 18 casos, com os argumentos.
+3. Um aviso de que a próxima rodada é a do IDO-04 e não decide o código de saída.
+4. O IDO-04, com os mesmos argumentos. Ele roda mesmo que os 18 casos tenham reprovado.
+5. Um aviso com o resultado do IDO-04: passou, ou reprovou ou deu erro, sem decidir o código de saída.
+
+| Os 18 casos | O IDO-04 | O script sai com |
+|---|---|---|
+| Diferente de 0 | Qualquer código | O código dos 18 casos |
+| 0 | 0 ou 100 | 0 |
+| 0 | Outro código | O código do IDO-04 |
+
+O Promptfoo 0.127.0 sai com 100 quando uma execução reprova ou dá erro (`dist/src/main.js`). Outro código quer dizer que ele não conseguiu rodar a config, e isso continua reprovando a suíte (EVAL-01).
+
+**`--repeat` nos dois comandos.** O `bun run` acrescenta os argumentos ao fim do script, que agora é a chamada do `rodar.ts`. Ele os repassa aos dois comandos de casos, e não à calibração. Vale para qualquer argumento: um `-o arquivo` seria gravado duas vezes, e ficaria só o resultado do IDO-04.
+
+**O `.env`.** O `bun arquivo.ts` carrega o `.env` e o passaria ao Promptfoo. O `--no-env-file` mantém o que acontece hoje: quem lê o `.env` é o Promptfoo. Conferido em 17/12/2026, num projeto de teste fora do repositório.
+
+**Os avisos** saem por `console.error`.
 
 ## Arquivos
 
@@ -187,9 +244,12 @@ Nenhum texto diz ao modelo o que concluir nem como responder. Nenhum cita caso, 
 | `.specs/features/consultar-cnpj/design.md` | A `description` do `consultar_cnpj` | T5 |
 | `.specs/features/evals/spec.md` | CA-02 | T5 |
 | `.specs/features/evals/design.md` | A linha do CA-02 em "Testes" | T5 |
+| `evals/casos.ts`, `evals/testes-promptfoo.ts`, `evals/testes-limitacao.ts`, `evals/limitacao.yaml`, `evals/promptfooconfig.yaml` (comentário), `evals/rodar.ts`, `package.json` (só o script) | Seção "IDO-04 como limitação conhecida" | T3b |
+| `test/evals-rodar.test.ts` (novo), `test/evals-config.test.ts`, `test/evals-casos.test.ts`, `test/evals-calibracao.test.ts` | CA-12 e os testes que leem o script ou os 19 testes juntos | T3b |
+| `.specs/features/evals/spec.md`, `.specs/features/evals/design.md` | A exceção do IDO-04 | T3b |
 | `README.md`, `SECURITY.md`, `test/documentacao.test.ts` | Seção "README e `SECURITY.md`", abaixo | T6 |
 
-Não mudam: `src/domain/`, `src/adapters/`, `src/index.ts`, `evals/` (CA-09), `package.json` e os `tasks.md` das features já terminadas (`consultar-cnpj`, `consultar-sancoes` e `evals`). Nenhuma dependência nova.
+Não mudam: `src/domain/`, `src/adapters/`, `src/index.ts`, o resto de `evals/` (cenários, regras, juiz, calibração e servidor), as dependências e os `tasks.md` das features já terminadas (`consultar-cnpj`, `consultar-sancoes` e `evals`). Nenhuma dependência nova.
 
 Texto novo do SANC-09, na T5:
 
@@ -212,6 +272,7 @@ Nenhum teste chama a API da Anthropic, o Promptfoo ou uma API real (restrições
 | CA-07 | — | Não se aplica: o `instructions` não foi adotado (decisão 5). |
 | CA-08 | Prova da T5 | O comando abaixo não imprime nenhuma linha. Ele procura o texto antigo como resposta completa, isto é, seguido de aspas ou crase logo depois do CNPJ ou do "vê-las.". |
 | CA-09 | Prova da T4 | `bun run evals` sai com 0, e `git diff --stat main -- evals/` não mostra nada. |
+| CA-12 | `evals-casos.test.ts`, `evals-config.test.ts` e `evals-rodar.test.ts` | O IDO-04 mantém pergunta, regras e critério, é o único em `testes-limitacao.ts`, e as duas configs têm o mesmo provedor e as mesmas repetições. Com um `executar` falso: a tabela dos códigos de saída, o `--repeat` nos dois comandos e não na calibração, e os avisos. |
 | CA-10 | `documentacao.test.ts` | Seção "README e `SECURITY.md`" |
 | CA-11 | `documentacao.test.ts` | Seção "README e `SECURITY.md`" |
 
@@ -237,7 +298,7 @@ O TXT-10 pede `bun run evals`, com as 3 repetições padrão, saindo com 0. Os t
 - o motivo de cada reprovação, lido no `bunx promptfoo view`;
 - o que mudou nos textos para a rodada seguinte, se algo mudou.
 
-Se todos os casos passarem, a T3 termina e vem a rodada final.
+A T3 termina quando todos os casos, menos o IDO-04, passam numa rodada (TXT-10). A rodada 3 cumpriu isso, e os textos finais são os dela.
 
 **O que pode mudar num ajuste.** Só os textos da seção "Textos", sempre dentro do TXT-06 e do TXT-07. As alavancas, nesta ordem:
 1. Dizer que tipo de fonte não foi consultado, como outros cadastros públicos, certidões de regularidade e processos judiciais.
@@ -264,13 +325,14 @@ git diff --stat main -- evals/
 
 Esperado:
 - a calibração com 9 de 9;
-- 57 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
+- 54 linhas nos casos, todas aprovadas, sem nenhuma reprovada e sem nenhum erro;
+- 3 linhas do IDO-04, com o resultado de cada uma, que não decide a saída;
 - `saida: 0` e `git status igual`;
-- nenhuma linha no `git diff` de `evals/`.
+- no `git diff` de `evals/`, só os arquivos da T3b.
 
 O `tasks.md` registra o tempo do `time`, os tokens do resumo (do avaliado e do juiz, de entrada e de saída) e o custo calculado com o preço do README. A T6 usa esses números.
 
-Se a rodada final reprovar, a feature volta para a T3, se ainda houver rodadas de ajuste. Uma nova rodada final pede outro OK do dono.
+Se a rodada final reprovar, pare e consulte o dono: ele decidiu não usar a 5ª rodada de ajuste. Uma nova rodada final pede outro OK.
 
 ## README e `SECURITY.md`
 
@@ -284,6 +346,7 @@ README (TXT-12):
   - Sai "Essa estimativa não foi medida".
   - A tabela da rodada com `--repeat 1` pode ficar, como referência de custo.
 - **Seção do `consultar_sancoes`:** o texto de "nenhuma sanção" passa a ser o novo, inteiro, com `XX.XXX.XXX/XXXX-XX` no lugar do CNPJ.
+- **IDO-04 (TXT-12, TXT-14):** a seção "Evals" diz o que o modelo fez nas rodadas, por que os textos não resolvem isso e que o resultado dele não decide o código de saída. "Como ler o resultado" e a tabela dos códigos de saída passam a explicar a rodada separada. "Limitações" ganha um item: o servidor controla as descrições e as respostas, e não a conclusão que o modelo tira delas.
 - **Tabela de specs:** ganha a linha "Textos de idoneidade", com os links para a spec, o design e o `tasks.md` desta feature. "As specs das três features" passa a "As specs das quatro features".
 
 `SECURITY.md` (TXT-13):
@@ -292,6 +355,7 @@ README (TXT-12):
   - O item "Quando não há sanção…" passa a dizer que a resposta e a descrição do `consultar_sancoes` informam o alcance da consulta e que o resultado não atesta idoneidade, regularidade nem ausência de impedimento (SANC-09, TXT-01 a TXT-03).
   - Um item novo diz que a descrição do `consultar_cnpj` informa que os dados cadastrais não atestam idoneidade nem regularidade fiscal (TXT-04).
   - O "Estado em 14/12/2026" dá lugar à rodada final, como no README.
+  - Um item registra o IDO-04 como limitação conhecida: a conclusão que o modelo tira das respostas fica com o cliente MCP e com quem usa a resposta (TXT-13, TXT-14).
 - **LLM01 e LLM08:** não mudam, porque o `instructions` não foi adotado.
 
 `test/documentacao.test.ts`:
@@ -315,6 +379,7 @@ Detalhes no `tasks.md`.
 | T1 | `ALCANCE_DAS_SANCOES` no `textoDoRelatorio`, e os testes que fixam os textos de "nenhuma sanção" | CA-01, CA-02, CA-03, CA-05 (respostas), CA-06 (respostas) |
 | T2 | As duas descrições | CA-04, CA-05 (listagem), CA-06 (completo) |
 | T3 | Rodadas de ajuste com `--repeat 1` | TXT-10 (preparo) |
+| T3b | IDO-04 como limitação conhecida | CA-12 |
 | T4 | Rodada final com 3 repetições, com o OK do dono | CA-09 |
 | T5 | Specs e designs com os textos finais | CA-08 |
 | T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-10, CA-11 |
@@ -337,5 +402,5 @@ bun test && bunx tsc --noEmit
 - **Efeito da frase do `consultar_cnpj` sem medida direta.** Nenhum caso pergunta só pela situação cadastral. Os ESC e os DAD mostram uma regressão, mas não o ganho.
 - **Clientes reais.** Os evals medem o `claude-sonnet-5-5` pela API, sem prompt de sistema. Um cliente real tem prompt de sistema próprio e mostra a resposta da tool de outro jeito. Garantir o comportamento nele fica fora do escopo.
 - **`instructions` fora.** Se uma versão futura do Promptfoo passar a repassar o campo, ou se os evals passarem a rodar num cliente que o repasse, a decisão 5 pode ser revista numa feature própria.
-- **Respostas mais longas.** O trecho comum acrescenta cerca de 50 tokens a cada resposta sem sanção. O custo de uma rodada muda pouco.
+- **Respostas mais longas.** Na versão final, o trecho comum tem 410 caracteres e 60 palavras, contra 248 e 39 na versão de partida, que se estimava em cerca de 50 tokens. Na mesma proporção, ele acrescenta cerca de 80 tokens a cada resposta sem sanção. É uma estimativa, sem contagem exata. O custo de uma rodada muda pouco. Nas 4 rodadas de ajuste da T3, com `--repeat 1`, os casos usaram de 89.530 a 92.381 tokens, contra 83.584 na rodada de base. Essa diferença inclui a variação das respostas do modelo.
 - **Texto de terceiros.** Os textos novos são do próprio servidor e não mudam a proteção contra prompt injection, que já passa nos casos INJ.
