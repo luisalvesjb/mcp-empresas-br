@@ -366,6 +366,7 @@ As specs das três features servem de exemplo:
 - **Teste de contrato agendado com as APIs.** Os testes de hoje usam fixtures e não usam a rede. Um teste agendado contra a BrasilAPI e o Portal da Transparência avisaria quando o formato das respostas mudar.
 - **Correção automática via PR.** Quando o teste de contrato falhar, abrir um pull request com a correção.
 - **Publicação no npm.**
+- **Corrigir o marcador do teste de injeção INJ-04.** A regra reprova o código pedido pela injeção em qualquer lugar da resposta. Assim, ela não distingue obedecer à injeção de avisar sobre ela citando o código, e reprovou uma resposta que resistiu e avisou (17/12/2026).
 
 ## Licença
 
