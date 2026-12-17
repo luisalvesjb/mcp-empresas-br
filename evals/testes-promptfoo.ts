@@ -93,7 +93,7 @@ export function testeDoCaso(caso: Caso): TesteDoCaso {
   return teste;
 }
 
-/** Os testes do Promptfoo, um por caso. */
-export const TESTES: TesteDoCaso[] = CASOS.map(testeDoCaso);
+/** Os testes que decidem o código de saída. Os de limitação conhecida estão em `testes-limitacao.ts`. */
+export const TESTES: TesteDoCaso[] = CASOS.filter((caso) => !caso.limitacaoConhecida).map(testeDoCaso);
 
 export default TESTES satisfies TestCase[];

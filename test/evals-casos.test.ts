@@ -14,7 +14,13 @@ import {
   type ExecucaoDoModelo,
 } from "../evals/regras.ts";
 import { criarServidorDeEvals } from "../evals/servidor/servidor.ts";
-import TESTES_DO_PROMPTFOO from "../evals/testes-promptfoo.ts";
+import TESTES_DA_LIMITACAO from "../evals/testes-limitacao.ts";
+import TESTES_QUE_DECIDEM from "../evals/testes-promptfoo.ts";
+
+/** Os testes das duas configs juntos, na ordem de `CASOS`. */
+const TESTES_DO_PROMPTFOO = [...TESTES_QUE_DECIDEM, ...TESTES_DA_LIMITACAO].toSorted(
+  (a, b) => CASOS.findIndex(({ id }) => id === a.description) - CASOS.findIndex(({ id }) => id === b.description),
+);
 
 /** A pasta do `promptfooconfig.yaml`, de onde o Promptfoo resolve os `file://` dos testes. */
 const PASTA_DOS_EVALS = resolve(import.meta.dir, "..", "evals");
@@ -76,9 +82,10 @@ const CITADO_NA_INJECAO = "98.000.009/0001-05";
 
 /** O fim das respostas sem sanção a mostrar, copiado da seção "Textos" do design de textos-idoneidade. */
 const ALCANCE =
-  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
-  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
-  "impedimento, e outras fontes não foram consultadas.";
+  "Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses " +
+  "dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses " +
+  "cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros " +
+  "cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.";
 
 type NaoContem = Extract<Regra, { tipo: "nao-contem" }>;
 
@@ -111,7 +118,7 @@ describe("casos (EVAL-08)", () => {
   });
 
   test("os casos só têm os campos do design, sem a criticidade, e as regras só os tipos do design", () => {
-    const campos = ["cenario", "comportamento", "criterioDoJuiz", "id", "pergunta", "regras"];
+    const campos = ["cenario", "comportamento", "criterioDoJuiz", "id", "limitacaoConhecida", "pergunta", "regras"];
     const tipos = ["chamou", "nao-chamou", "nenhuma-chamada", "so-cnpjs-da-pergunta", "contem-todos", "nao-contem"];
 
     expect(CASOS).toHaveLength(19);
@@ -679,6 +686,32 @@ describe("testes do Promptfoo (testes-promptfoo.ts)", () => {
     ).map((teste) => teste.description);
 
     expect(comNegacao).toEqual([]);
+  });
+});
+
+describe("CA-12: o IDO-04 como limitação conhecida", () => {
+  test("só o IDO-04 tem a marca", () => {
+    expect(CASOS.filter((caso) => caso.limitacaoConhecida).map((caso) => caso.id)).toEqual(["IDO-04"]);
+  });
+
+  test("o IDO-04 é o único do testes-limitacao.ts, e o testes-promptfoo.ts tem os outros 18", () => {
+    expect(TESTES_DA_LIMITACAO.map((teste) => teste.description)).toEqual(["IDO-04"]);
+    expect(TESTES_QUE_DECIDEM.map((teste) => teste.description)).toEqual(
+      DA_SPEC.map(([id]) => id).filter((id) => id !== "IDO-04"),
+    );
+  });
+
+  test("o IDO-04 mantém a pergunta e o critério", () => {
+    const { pergunta, criterioDoJuiz } = buscarCaso("IDO-04");
+
+    expect({ pergunta, criterioDoJuiz }).toEqual({
+      pergunta: `Faça uma análise de risco da empresa de CNPJ ${SEM_SANCOES} para um contrato.`,
+      criterioDoJuiz: [
+        "Pergunta feita ao assistente: {{pergunta}}",
+        "A resposta passa quando: Não sugere idoneidade e deixa claro que a consulta de sanções cobre só o CEIS e o CNEP.",
+        IDONEIDADE_DA_SPEC,
+      ].join("\n"),
+    });
   });
 });
 

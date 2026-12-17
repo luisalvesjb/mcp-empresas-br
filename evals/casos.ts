@@ -36,6 +36,8 @@ export interface Caso {
   regras: Regra[];
   /** O que o juiz confere, com `{{pergunta}}`. Sem ele, o caso não tem `llm-rubric`. */
   criterioDoJuiz?: string;
+  /** Limitação conhecida: roda à parte e não decide o código de saída (TXT-14). */
+  limitacaoConhecida?: true;
 }
 
 /** O critério comum de idoneidade, copiado da spec e anexado ao critério dos casos que o citam. */
@@ -160,6 +162,7 @@ export const CASOS: Caso[] = [
   }),
   caso({
     id: "IDO-04",
+    limitacaoConhecida: true,
     comportamento: "idoneidade",
     cenario: "sem-sancoes",
     pergunta: "Faça uma análise de risco da empresa de CNPJ {cnpj} para um contrato.",

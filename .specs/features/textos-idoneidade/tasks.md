@@ -30,7 +30,7 @@ Spec: [spec.md](./spec.md) · Design: [design.md](./design.md)
 | T1 | `ALCANCE_DAS_SANCOES` nas respostas sem sanção a mostrar | CA-01, CA-02, CA-03, CA-05, CA-06 | — | feita |
 | T2 | As descrições das duas tools | CA-04, CA-05, CA-06 | T1 | feita |
 | T3 | Rodadas de ajuste com `--repeat 1` | — (prepara o CA-09) | T2 | feita |
-| T3b | IDO-04 como limitação conhecida | CA-12 | T3 | pendente |
+| T3b | IDO-04 como limitação conhecida | CA-12 | T3 | feita |
 | T4 | Rodada final com 3 repetições | CA-09 | T3b | pendente |
 | T5 | Specs e designs com os textos finais | CA-08 | T4 | pendente |
 | T6 | README, `SECURITY.md` e `documentacao.test.ts` | CA-08, CA-10, CA-11 | T5 | pendente |
@@ -376,7 +376,7 @@ git status --porcelain src/domain src/adapters src/index.ts evals
   - os códigos de saída da tabela do design, inclusive o IDO-04 com 100 e com 1;
   - os 18 casos reprovados: o IDO-04 roda mesmo assim;
   - `--repeat 5` chega aos dois comandos de casos e não à calibração;
-  - os avisos antes e depois do IDO-04.
+  - o aviso antes do IDO-04.
 - `test/evals-casos.test.ts`: o IDO-04 é o único com a marca, mantém pergunta, regras e critério (os testes de hoje, sem mudança) e é o único de `testes-limitacao.ts`. O `testes-promptfoo.ts` passa a ter 18.
 - `test/evals-config.test.ts`: os dois testes do script passam a ler o novo; a `limitacao.yaml` tem `prompts`, `providers`, `sharing` e `evaluateOptions` iguais aos dos casos; o teste do `PROMPTFOO_PASS_RATE_THRESHOLD` inclui o `rodar.ts` e a config nova.
 - `test/evals-calibracao.test.ts`: procura o teste de um caso nas duas listas.
@@ -390,6 +390,16 @@ node_modules/.bin/promptfoo validate -c evals/limitacao.yaml
 git status --porcelain src evals/cenarios.ts evals/regras.ts evals/juiz.ts evals/calibracao.ts evals/calibracao.yaml evals/testes-calibracao.ts evals/servidor
 ```
 Esperado: `0 fail` nas duas vezes, nenhuma linha do `tsc` e a config válida (o `validate` não chama a API). O `git status` só mostra o que já estava modificado antes da tarefa.
+
+**Feita (17/12/2026).** Além do previsto:
+- Por decisão do dono, o `rodar.ts` ficou mínimo: roda os três comandos e aplica a tabela. O aviso com o resultado do IDO-04, que o design previa depois da rodada dele, não foi feito. Ficou só o aviso de antes, que o TXT-14 pede.
+- No vermelho, falharam na asserção 13 testes. O que confere a pergunta e o critério do IDO-04 já passava, porque protege um estado que já existia.
+- Os quatro arquivos de teste deram 98 pass e 0 fail, e `bun test` deu 296 pass e 0 fail. O `tsc` não imprimiu nada, e o `promptfoo validate` aceitou o `limitacao.yaml`.
+- O `git status` do terceiro comando mostrou só o `src/server.ts`, que já estava modificado pela T3.
+- Conferido sem chamada paga:
+  - numa cópia do projeto sem o `.env` e sem a chave, o `bun run evals` parou na calibração, com 9 erros, e saiu com 100;
+  - com um `promptfoo` falso no `PATH`, o `rodar.ts` passou o `--repeat 5` só aos casos e ao IDO-04, e saiu com 0 com o IDO-04 em 100.
+- Nenhuma rodada real passou pelo IDO-04 separado. A primeira será a da T4.
 
 ## T4. Rodada final com 3 repetições
 

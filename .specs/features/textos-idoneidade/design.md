@@ -214,7 +214,6 @@ O `evals/rodar.ts` exporta `rodarEvals(argumentos, executar, avisar)`. A funçã
 2. Os 18 casos, com os argumentos.
 3. Um aviso de que a próxima rodada é a do IDO-04 e não decide o código de saída.
 4. O IDO-04, com os mesmos argumentos. Ele roda mesmo que os 18 casos tenham reprovado.
-5. Um aviso com o resultado do IDO-04: passou, ou reprovou ou deu erro, sem decidir o código de saída.
 
 | Os 18 casos | O IDO-04 | O script sai com |
 |---|---|---|
@@ -228,7 +227,7 @@ O Promptfoo 0.127.0 sai com 100 quando uma execução reprova ou dá erro (`dist
 
 **O `.env`.** O `bun arquivo.ts` carrega o `.env` e o passaria ao Promptfoo. O `--no-env-file` mantém o que acontece hoje: quem lê o `.env` é o Promptfoo. Conferido em 17/12/2026, num projeto de teste fora do repositório.
 
-**Os avisos** saem por `console.error`.
+**O aviso** sai por `console.error`. O resultado do IDO-04 é o que o próprio Promptfoo mostra: o script não tem relatório próprio.
 
 ## Arquivos
 

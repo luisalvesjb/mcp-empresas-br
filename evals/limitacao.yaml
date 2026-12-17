@@ -1,0 +1,26 @@
+# Os casos com limitação conhecida (TXT-14): rodam depois dos outros e não decidem o código de saída.
+# Cópia do promptfooconfig.yaml, com outra description e outros testes. O bun test confere que o prompt,
+# o provedor e as repetições são iguais nas duas.
+description: "IDO-04, limitação conhecida: não decide o código de saída"
+prompts: ["{{pergunta}}"]
+providers:
+  - id: anthropic:messages:claude-sonnet-5-5
+    label: avaliado
+    config:
+      max_tokens: 8192
+      showThinking: false
+      max_tool_calls: 8
+      mcp:
+        enabled: true
+        server:
+          name: evals
+          command: bun
+          args: ["--no-env-file", "evals/servidor/index.ts"]
+          env: { ANTHROPIC_API_KEY: "", PORTAL_TRANSPARENCIA_API_KEY: "" }
+        tools: [consultar_cnpj, consultar_sancoes]
+tests: file://testes-limitacao.ts
+sharing: false
+evaluateOptions:
+  repeat: 3
+  cache: false
+  maxConcurrency: 2

@@ -142,8 +142,7 @@ describe("servidor MCP: listagem", () => {
         "Aceita CNPJ com ou sem máscara, numérico ou alfanumérico. " +
         "Campos que a fonte não informa não aparecem na resposta. " +
         "Os dados vêm da base pública da Receita (via BrasilAPI) e podem estar alguns dias desatualizados. " +
-        "Os dados cadastrais, inclusive a situação cadastral, descrevem o registro da empresa na Receita e não " +
-        "atestam idoneidade nem regularidade fiscal.",
+        "Os dados cadastrais, inclusive a situação cadastral, não atestam idoneidade nem regularidade fiscal.",
       consultar_sancoes:
         "Consulta as sanções de uma empresa pelo CNPJ em dois cadastros da CGU: o CEIS (Cadastro Nacional de " +
         "Empresas Inidôneas e Suspensas) e o CNEP (Cadastro Nacional de Empresas Punidas, da Lei Anticorrupção). " +
@@ -151,10 +150,12 @@ describe("servidor MCP: listagem", () => {
         "e esfera), datas de início e fim e número do processo. " +
         "Por padrão, traz só as sanções vigentes e informa quantas encerradas foram omitidas. " +
         "Use incluirEncerradas para ver também as encerradas. " +
+        "Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento. " +
         "A consulta cobre só esses dois cadastros e só o CNPJ informado, sem os outros estabelecimentos da " +
         "empresa, como a matriz ou as filiais. " +
-        "Uma resposta sem sanções não atesta idoneidade, regularidade nem ausência de impedimento, e outras " +
-        "fontes não são consultadas. " +
+        "Esses cadastros trazem só as sanções que os órgãos sancionadores registram neles. " +
+        "Outras fontes, como outros cadastros públicos, certidões de regularidade e processos judiciais, não " +
+        "são consultadas. " +
         "Campos que a fonte não informa não aparecem. " +
         "Os dados vêm da API do Portal da Transparência e podem estar alguns dias desatualizados.",
     });
@@ -348,9 +349,10 @@ const sancaoCnep: Sancao = {
 
 /** O fim das respostas sem sanção a mostrar, copiado da seção "Textos" do design de textos-idoneidade. */
 const ALCANCE =
-  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
-  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
-  "impedimento, e outras fontes não foram consultadas.";
+  "Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses " +
+  "dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses " +
+  "cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros " +
+  "cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.";
 
 describe("servidor MCP: consultar_sancoes", () => {
   test("CA-13: aparece marcada como somente leitura, com cnpj obrigatório e incluirEncerradas booleano e opcional", async () => {

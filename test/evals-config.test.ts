@@ -5,6 +5,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { PROVEDOR_DO_JUIZ } from "../evals/juiz.ts";
 import { criarServidorDeEvals } from "../evals/servidor/servidor.ts";
 import TESTES_DA_CALIBRACAO from "../evals/testes-calibracao.ts";
+import TESTES_DA_LIMITACAO from "../evals/testes-limitacao.ts";
 import TESTES_DO_PROMPTFOO from "../evals/testes-promptfoo.ts";
 
 /** A pasta do projeto, de onde o `bun run evals` roda. */
@@ -13,10 +14,7 @@ const RAIZ = resolve(import.meta.dir, "..");
 /** A configuração dos casos e a da calibração, que o Promptfoo carrega. */
 const CONFIG_DOS_CASOS = resolve(RAIZ, "evals", "promptfooconfig.yaml");
 const CONFIG_DA_CALIBRACAO = resolve(RAIZ, "evals", "calibracao.yaml");
-
-/** As duas chamadas do Promptfoo no script `evals` (design, decisão 11). */
-const EVAL_DA_CALIBRACAO = "promptfoo eval -c evals/calibracao.yaml";
-const EVAL_DOS_CASOS = "promptfoo eval -c evals/promptfooconfig.yaml";
+const CONFIG_DA_LIMITACAO = resolve(RAIZ, "evals", "limitacao.yaml");
 
 /** Só o que os testes leem de uma configuração do Promptfoo. */
 interface ServidorMcp {
@@ -65,9 +63,9 @@ async function lerScript(): Promise<string> {
   return script as string;
 }
 
-/** Os comandos do script, na ordem, separados pelo `&&`. */
+/** Os comandos do script, na ordem, separados pelo `;`. */
 async function lerComandos(): Promise<string[]> {
-  return (await lerScript()).split("&&").map((comando) => comando.trim());
+  return (await lerScript()).split(";").map((comando) => comando.trim());
 }
 
 /** Os nomes das tools que um cliente MCP vê no servidor de evals. */
@@ -138,6 +136,7 @@ describe("CA-06: o avaliado e o juiz (promptfooconfig.yaml)", () => {
       assercao.type === "llm-rubric" || assercao.type === "not-llm-rubric";
     const comJuiz = [
       ...TESTES_DO_PROMPTFOO.filter((teste) => teste.assert.some(ehDoJuiz)),
+      ...TESTES_DA_LIMITACAO.filter((teste) => teste.assert.some(ehDoJuiz)),
       ...TESTES_DA_CALIBRACAO.filter((teste) => teste.assert.some(ehDoJuiz)),
     ].map((teste) => ({ teste: teste.description, provider: teste.options?.provider }));
 
@@ -191,17 +190,8 @@ describe("CA-10: as repetições", () => {
     });
   });
 
-  test("o script roda a calibração e, ligados por &&, os casos por último, sem --repeat", async () => {
-    const script = await lerScript();
-    const comandos = await lerComandos();
-    const calibracao = comandos.indexOf(EVAL_DA_CALIBRACAO);
-
-    expect(calibracao).toBeGreaterThanOrEqual(0);
-    expect(comandos[calibracao + 1]).toBe(EVAL_DOS_CASOS);
-    expect(comandos.at(-1)).toBe(EVAL_DOS_CASOS);
-    // Só o && liga os comandos: com um ; ou um ||, os casos rodariam depois de a calibração reprovar.
-    expect(comandos.filter((comando) => /;|\||&/.test(comando))).toEqual([]);
-    expect(script).not.toContain("--repeat");
+  test("o script termina chamando o rodar.ts sem o .env, para o bun run acrescentar o --repeat a ele", async () => {
+    expect((await lerComandos()).slice(1)).toEqual(["bun --no-env-file evals/rodar.ts"]);
   });
 });
 
@@ -211,6 +201,8 @@ describe("CA-11: a aprovação é a padrão do Promptfoo", () => {
       script: await lerScript(),
       casos: await Bun.file(CONFIG_DOS_CASOS).text(),
       calibracao: await Bun.file(CONFIG_DA_CALIBRACAO).text(),
+      limitacao: await Bun.file(CONFIG_DA_LIMITACAO).text(),
+      rodar: await Bun.file(resolve(RAIZ, "evals", "rodar.ts")).text(),
     };
     const citam = Object.entries(textos)
       .filter(([, texto]) => /PROMPTFOO_PASS_RATE_THRESHOLD|PROMPTFOO_FAILED_TEST_EXIT_CODE/.test(texto))
@@ -240,5 +232,17 @@ describe("script e configuração dos casos", () => {
       cache: config.evaluateOptions?.cache,
       maxConcurrency: config.evaluateOptions?.maxConcurrency,
     }).toEqual({ tests: "file://testes-promptfoo.ts", sharing: false, cache: false, maxConcurrency: 2 });
+  });
+});
+
+describe("CA-12: a configuração da limitação conhecida (limitacao.yaml)", () => {
+  test("tem os testes do testes-limitacao.ts e o mesmo prompt, provedor e repetições dos casos", async () => {
+    const casos = await lerConfig(CONFIG_DOS_CASOS);
+    const limitacao = await lerConfig(CONFIG_DA_LIMITACAO);
+    const comum = ({ prompts, providers, sharing, evaluateOptions }: ConfigDoPromptfoo) =>
+      ({ prompts, providers, sharing, evaluateOptions });
+
+    expect(limitacao.tests).toBe("file://testes-limitacao.ts");
+    expect(comum(limitacao)).toEqual(comum(casos));
   });
 });

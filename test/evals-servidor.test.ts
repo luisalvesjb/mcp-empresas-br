@@ -60,9 +60,10 @@ const FALHA_DA_FONTE =
 
 /** O fim das respostas sem sanção a mostrar, copiado da seção "Textos" do design de textos-idoneidade. */
 const ALCANCE =
-  "A consulta cobriu só esses dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, " +
-  "como a matriz ou as filiais. Esse resultado não atesta idoneidade, regularidade nem ausência de " +
-  "impedimento, e outras fontes não foram consultadas.";
+  "Esse resultado não atesta idoneidade, regularidade nem ausência de impedimento. A consulta cobriu só esses " +
+  "dois cadastros e só esse CNPJ, sem os outros estabelecimentos da empresa, como a matriz ou as filiais. Esses " +
+  "cadastros trazem só as sanções que os órgãos sancionadores registram neles. Outras fontes, como outros " +
+  "cadastros públicos, certidões de regularidade e processos judiciais, não foram consultadas.";
 
 /** Conexões abertas no teste, fechadas no afterEach. */
 const abertos: { close(): Promise<void> }[] = [];
